@@ -81,3 +81,7 @@ The program enforces these rules. Only whether the user really gave an instructi
 - Backups of the client configurations are in `.mailhub\backups`.
 
 The development notes ([AGENTS.md](AGENTS.md), [progress](docs/PROGRESS.md), [tests](docs/TEST_REPORT.md)) are in Chinese.
+
+## License
+
+[MIT](LICENSE)

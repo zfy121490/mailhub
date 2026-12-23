@@ -81,3 +81,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 - クライアント設定のバックアップは `.mailhub\backups` にあります。
 
 開発用の文書（[AGENTS.md](AGENTS.md)、[進捗](docs/PROGRESS.md)、[テスト](docs/TEST_REPORT.md)）は中国語です。
+
+## ライセンス
+
+[MIT](LICENSE)

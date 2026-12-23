@@ -7,6 +7,8 @@ name = "mailhub"
 version = "0.2.0"
 description = "Local multi-account mail assistant shared by Claude and Codex over MCP"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
   "mcp>=2.4,<3", "keyring>=25", "httpx>=0.28,<1", "msal>=1.30",
   "google-auth>=2.40", "google-auth-oauthlib>=1.2", "filelock>=4", "pypdf>=6",

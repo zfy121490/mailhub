@@ -79,3 +79,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 - 改动客户端配置前的备份在 `.mailhub\backups`。
 
 开发说明见 [AGENTS.md](AGENTS.md)，进度见 [docs/PROGRESS.md](docs/PROGRESS.md)，测试见 [docs/TEST_REPORT.md](docs/TEST_REPORT.md)。
+
+## 许可证
+
+[MIT](LICENSE)
