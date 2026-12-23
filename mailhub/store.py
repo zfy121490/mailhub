@@ -27,7 +27,14 @@ CREATE TABLE IF NOT EXISTS sends(
   message_id TEXT NOT NULL, provider_id TEXT, detail TEXT, attempts INTEGER NOT NULL, created REAL NOT NULL, updated REAL NOT NULL,
   UNIQUE(draft_id, version));
 CREATE TABLE IF NOT EXISTS events(ts REAL NOT NULL, client TEXT NOT NULL, action TEXT NOT NULL, account TEXT, draft_id TEXT, detail TEXT);
+CREATE TABLE IF NOT EXISTS contacts(address TEXT PRIMARY KEY, name TEXT NOT NULL, note TEXT NOT NULL, updated REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS schedules(
+  draft_id TEXT PRIMARY KEY, version INTEGER NOT NULL, account TEXT NOT NULL, send_at REAL NOT NULL, max_delay INTEGER NOT NULL,
+  instruction TEXT NOT NULL, state TEXT NOT NULL, detail TEXT, updated REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS texts(key TEXT PRIMARY KEY, text TEXT NOT NULL);
 """
+ADDED = (("accounts", "can_organize", "INTEGER NOT NULL DEFAULT 1"), ("drafts", "format", "TEXT NOT NULL DEFAULT 'plain'"))
 JSON_COLS = {"settings", "thread", "to_", "cc", "bcc", "attachments"}
 
 
@@ -50,6 +57,9 @@ class Store:
             for stmt in SCHEMA.split(";"):
                 if stmt.strip():
                     c.execute(stmt)
+            for table, col, kind in ADDED:  # databases made by 0.1
+                if col not in {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}:
+                    c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
 
     def _connect(self):
         c = sqlite3.connect(self.base / "mailhub.sqlite3", timeout=20, isolation_level=None)
@@ -97,6 +107,14 @@ class Store:
         vals = [json.dumps(v, ensure_ascii=False) if k in JSON_COLS else v for k, v in row.items()]
         c.execute(f"UPDATE {table} SET {','.join(k + '=?' for k in row)} WHERE {key}=?", [*vals, value])
 
+    def setting(self, key, default=None):
+        r = self.one("SELECT value FROM settings WHERE key=?", key)
+        return json.loads(r["value"]) if r else default
+
+    def set_setting(self, key, value):
+        with self.tx() as c:
+            c.execute("INSERT OR REPLACE INTO settings VALUES(?,?)", (key, json.dumps(value, ensure_ascii=False)))
+
     def log(self, c, action, account=None, draft_id=None, detail=None):
         """Audit trail. Metadata only: never message bodies, subjects or credentials."""
         c.execute("INSERT INTO events VALUES(?,?,?,?,?,?)", (time.time(), self.client, action, account, draft_id, detail))
@@ -107,6 +125,6 @@ class Store:
             names = ", ".join(x["alias"] for x in self.all("SELECT alias FROM accounts ORDER BY alias")) or "(none)"
             raise MailHubError(f"没有名为 {alias!r} 的账号。已配置：{names}")
         if permission and not a[f"can_{permission}"]:
-            word = {"read": "读取", "draft": "存草稿", "send": "发送"}[permission]
+            word = {"read": "读取", "draft": "存草稿", "send": "发送", "organize": "整理"}[permission]
             raise MailHubError(f"账号 {alias} 未开放{word}权限。请用户在本机运行：mailhub allow {alias} {permission} on")
         return a

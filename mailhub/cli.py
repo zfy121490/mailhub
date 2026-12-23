@@ -215,13 +215,16 @@ def main(argv=None):
     for name, h in (("login", "登录或重新登录"), ("remove", "移除账号及其凭据")):
         sub.add_parser(name, help=h).add_argument("alias")
     s = sub.add_parser("allow", help="设置权限")
-    s.add_argument("alias"), s.add_argument("permission", choices=["read", "draft", "send"]), s.add_argument("state", choices=["on", "off"])
+    s.add_argument("alias"), s.add_argument("permission", choices=["read", "draft", "send", "organize"]), s.add_argument("state", choices=["on", "off"])
     s = sub.add_parser("roots", help="管理开放目录")
     s.add_argument("action", choices=["list", "add", "remove"]), s.add_argument("path", nargs="?")
     sub.add_parser("accounts", help="列出账号")
     sub.add_parser("check", help="测试账号连接").add_argument("alias", nargs="?")
     s = sub.add_parser("clients", help="接入 Claude 和 Codex")
     s.add_argument("action", choices=["install", "remove", "status"]), s.add_argument("which", nargs="?", default="all", choices=["all", "claude", "codex"])
+    sub.add_parser("tick", help="执行一次后台任务（由 Windows 计划任务调用）")
+    s = sub.add_parser("background", help="后台任务")
+    s.add_argument("action", choices=["install", "remove"])
     s = sub.add_parser("log", help="查看操作记录")
     s.add_argument("-n", type=int, default=30)
     s = sub.add_parser("clean", help="清理旧附件副本")
@@ -234,8 +237,17 @@ def main(argv=None):
         r = clients.status() if a.action == "status" else clients.change(a.action == "install", a.which, home())
         print(json.dumps(r, ensure_ascii=False, indent=2))
         return
+    if a.cmd == "tick":
+        from .core import Hub
+        Hub(client="background").tick()
+        return
     store = Store(client="cli")
     try:
+        if a.cmd == "background":
+            from . import background
+            background.install() if a.action == "install" else background.remove()
+            print("已完成。")
+            return
         if a.cmd == "setup":
             setup(store)
         elif a.cmd == "add":

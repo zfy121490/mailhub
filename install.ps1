@@ -9,5 +9,6 @@ if (-not (Test-Path $py)) { Run py -3.13 -m venv .venv }
 Run $py -m pip install --disable-pip-version-check -q -r requirements.lock
 Run $py -m pip install --disable-pip-version-check -q --no-deps -e .
 if ($Demo) { Run $py -X utf8 scripts\demo_account.py }
+Run $py -X utf8 -m mailhub background install
 if (-not $NoClients) { Run $py -X utf8 -m mailhub clients install }
 Write-Host "Done. Restart Claude Desktop and Codex, then open setup.cmd to add mail accounts."

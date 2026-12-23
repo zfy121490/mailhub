@@ -4,7 +4,7 @@ import time
 from contextlib import closing
 
 from .. import mime
-from ..errors import Offline, SendRejected, SendUnknown
+from ..errors import MailHubError, Offline, SendRejected, SendUnknown
 from . import Provider
 
 
@@ -12,6 +12,8 @@ class Demo(Provider):
     def _db(self):
         c = sqlite3.connect(self.store.base / "demo.sqlite3", timeout=20, isolation_level=None)
         c.execute("CREATE TABLE IF NOT EXISTS box(id INTEGER PRIMARY KEY, alias TEXT, folder TEXT, raw BLOB, ts REAL)")
+        if "unread" not in {r[1] for r in c.execute("PRAGMA table_info(box)")}:
+            c.execute("ALTER TABLE box ADD COLUMN unread INTEGER NOT NULL DEFAULT 1")
         c.execute("CREATE TABLE IF NOT EXISTS calls(alias TEXT, message_id TEXT, ts REAL)")
         return c
 
@@ -39,17 +41,19 @@ class Demo(Provider):
     def search(self, q):
         self._net()
         out = []
+        with closing(self._db()) as c:
+            unread = {r[0] for r in c.execute("SELECT id FROM box WHERE unread=1 AND folder NOT IN ('sent','drafts')")}
         for i, folder, raw in self._rows(None if q["folder"] == "all" else q["folder"]):
             m = mime.parse(raw)
             text = " ".join([m["subject"], m["body"], *m["from"], *m["to"]]).casefold()
-            if folder == "drafts" or (q["text"] and q["text"].casefold() not in text) \
+            if folder == "drafts" or (folder == "trash" and q["folder"] == "all") or (q["unread"] and i not in unread) or (q["text"] and q["text"].casefold() not in text) \
                     or (q["sender"] and q["sender"].casefold() not in " ".join(m["from"]).casefold()) \
                     or (q["subject"] and q["subject"].casefold() not in m["subject"].casefold()) \
                     or (q["has_attachment"] and not m["attachments"]) \
                     or (q["since"] and (m["date"] or "") < q["since"]) or (q["before"] and (m["date"] or "") >= q["before"]):
                 continue
             out.append({"id": str(i), "folder": folder, "from": m["from"], "to": m["to"], "subject": m["subject"], "date": m["date"],
-                        "has_attachment": bool(m["attachments"])})
+                        "unread": i in unread, "has_attachment": bool(m["attachments"]), "thread": mime.thread_key(m)})
         return out[:q["limit"]], []
 
     def get(self, rid):
@@ -66,6 +70,24 @@ class Demo(Provider):
             if folder != "drafts" and ({m["message_id"], *m["references"]} & known):
                 res.append(str(i))
         return res
+
+    def folders(self):
+        self._net()
+        with closing(self._db()) as c:
+            names = {r[0] for r in c.execute("SELECT DISTINCT folder FROM box WHERE alias=?", (self.alias,))}
+        return [{"name": n, "id": n} for n in sorted(names | {"inbox", "sent", "drafts", "archive", "trash", "学会"})]
+
+    def organize(self, ids, action, folder):
+        self._net()
+        if action == "move" and folder not in {f["id"] for f in self.folders()}:
+            raise MailHubError(f"{self.alias}：没有文件夹 {folder}")
+        col, val = {"read": ("unread", 0), "unread": ("unread", 1), "archive": ("folder", "archive"), "trash": ("folder", "trash"),
+                    "move": ("folder", folder)}.get(action, (None, None))
+        if col is None:
+            return
+        with closing(self._db()) as c:
+            for i in ids:
+                c.execute(f"UPDATE box SET {col}=? WHERE id=? AND alias=? AND folder<>'drafts'", (val, i, self.alias))
 
     def save_draft(self, payload, old_id, thread):
         self._net()

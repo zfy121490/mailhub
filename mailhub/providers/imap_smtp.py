@@ -16,10 +16,12 @@ from . import Provider
 
 MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 NAMES = {"sent": ["Sent", "Sent Messages", "Sent Items", "已发送", "送信済み", "[Gmail]/Sent Mail"],
-         "drafts": ["Drafts", "草稿箱", "草稿", "下書き", "[Gmail]/Drafts"]}
-FLAGS = {"sent": "\\sent", "drafts": "\\drafts"}
+         "drafts": ["Drafts", "草稿箱", "草稿", "下書き", "[Gmail]/Drafts"],
+         "archive": ["Archive", "Archives", "归档", "アーカイブ"],
+         "trash": ["Trash", "Deleted Messages", "Deleted Items", "已删除", "ゴミ箱", "[Gmail]/Trash"]}
+FLAGS = {"sent": "\\sent", "drafts": "\\drafts", "archive": "\\archive", "trash": "\\trash"}
 NET = (OSError, imaplib.IMAP4.abort, ssl.SSLError)
-FIELDS = "BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID)]"
+FIELDS = "BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES)]"
 imaplib._MAXLINE = max(imaplib._MAXLINE, 10_000_000)
 
 
@@ -82,6 +84,8 @@ class ImapSmtp(Provider):
             yield m
         except NET as e:
             raise Offline(f"{self.alias}：连接中断（{type(e).__name__}）") from None
+        except imaplib.IMAP4.error:
+            raise MailHubError(f"{self.alias}：邮件服务器拒绝了这次操作。") from None
         finally:
             try:
                 m.logout()
@@ -111,7 +115,59 @@ class ImapSmtp(Provider):
         for n in NAMES[kind]:
             if n.casefold() in by:
                 return by[n.casefold()]
-        raise MailHubError(f"{self.alias}：找不到{'已发送' if kind == 'sent' else '草稿'}文件夹。")
+        raise MailHubError(f"{self.alias}：找不到{dict(sent='已发送', drafts='草稿', archive='归档', trash='垃圾箱')[kind]}文件夹。")
+
+    def _named(self, m, name):
+        for flags, raw in self._folders(m):
+            if utf7_decode(raw).casefold() == name.casefold() and "\\noselect" not in flags:
+                return raw
+        raise MailHubError(f"{self.alias}：没有文件夹 {name}。请用 list_mail_folders 查看。")
+
+    def folders(self):
+        with self._imap() as m:
+            return [{"name": utf7_decode(n), "id": utf7_decode(n)} for f, n in self._folders(m) if "\\noselect" not in f]
+
+    def organize(self, ids, action, folder):
+        by = {}
+        for rid in ids:
+            f, v, uid = unpack(rid)
+            by.setdefault((f, v), []).append(uid)
+        with self._imap() as m:
+            target = None
+            if action == "move":
+                target = self._named(m, folder)
+            elif action == "trash":
+                target = self._special(m, "trash")
+            elif action == "archive":
+                all_mail = [n for f, n in self._folders(m) if "\\all" in f]  # Gmail archives by leaving only All Mail
+                if all_mail:
+                    target = all_mail[0]
+                else:
+                    try:
+                        target = self._special(m, "archive")
+                    except MailHubError:
+                        m.create("Archive")
+                        target = self._special(m, "archive")
+            caps = (m.capability()[1][0] or b"").upper().split()
+            for (f, v), uids in by.items():
+                if f == target:
+                    continue
+                if self._select(m, f, readonly=False) != v:
+                    raise MailHubError("该文件夹已被服务器重建，邮件编号失效。请重新搜索。")
+                s = ",".join(uids)
+                if target is None:
+                    sign, flag = {"read": ("+", r"\Seen"), "unread": ("-", r"\Seen"), "star": ("+", r"\Flagged"), "unstar": ("-", r"\Flagged")}[action]
+                    ok, _ = m.uid("STORE", s, f"{sign}FLAGS.SILENT", f"({flag})")
+                elif b"MOVE" in caps:
+                    ok, _ = m.uid("MOVE", s, quote(target))
+                else:
+                    ok, _ = m.uid("COPY", s, quote(target))
+                    if ok == "OK":  # remove the originals only after the copy succeeded
+                        m.uid("STORE", s, "+FLAGS.SILENT", r"(\Deleted)")
+                        if b"UIDPLUS" in caps:
+                            m.uid("EXPUNGE", s)
+                if ok != "OK":
+                    raise MailHubError(f"{self.alias}：服务器拒绝了这次整理操作。")
 
     def _select(self, m, folder, readonly=True):
         ok, _ = m.select(quote(folder), readonly=readonly)
@@ -148,7 +204,8 @@ class ImapSmtp(Provider):
                 folders = [n for f, n in self._folders(m) if not skip & set(f)
                            and utf7_decode(n).casefold() not in ("trash", "junk", "deleted messages", "drafts")][:20]
             else:
-                folders = ["INBOX" if q["folder"] == "inbox" else self._special(m, "sent")]
+                folders = ["INBOX" if q["folder"] == "inbox" else self._special(m, "sent") if q["folder"] == "sent"
+                           else self._named(m, q["folder"])]
             for folder in folders:
                 try:
                     v = self._select(m, folder)
@@ -211,7 +268,7 @@ class ImapSmtp(Provider):
                 h = mime.parse(raw)
                 res.append({"id": pack(folder, v, uid[1].decode()), "folder": utf7_decode(folder), "from": h["from"], "to": h["to"],
                             "subject": h["subject"], "date": h["date"], "unread": b"\\Seen" not in whole,
-                            "has_attachment": re.search(rb'\battachment\b|"filename', whole.lower()) is not None})
+                            "has_attachment": re.search(rb'\battachment\b|"filename', whole.lower()) is not None, "thread": mime.thread_key(h)})
         return res
 
     def get(self, rid):

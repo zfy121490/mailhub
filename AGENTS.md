@@ -8,6 +8,7 @@
 - `mailhub/store.py`：共享 SQLite，位于 `~/.mailhub`。不要放到 AppData，打包版客户端可能各有一份重定向副本。
 - `mailhub/files.py`：开放目录检查、搜索、附件副本。`mailhub/mime.py`：生成与解析邮件。
 - `mailhub/providers/`：`imap_smtp`（JAIST、QQ、Gmail 应用密码）、`graph`（Outlook）、`gmail`、`demo`（模拟）。
+- `mailhub/features.py`：联系人、整理、摘要、定时、设置。`mailhub/extract.py`：提取和识别文字。`mailhub/background.py`：计划任务、通知、登录窗口。
 - `mailhub/server.py`：MCP 工具。`mailhub/cli.py`：用户命令和向导。`mailhub/clients.py`：客户端配置。
 
 ## 不能破坏的规则
@@ -17,6 +18,7 @@
 - 只删除或替换 Message-ID 以 `mailhub.` 开头的草稿；IMAP 上只用 `UID EXPUNGE`。
 - 错误信息、日志和仓库中不得出现凭据、邮件正文或真实邮箱地址。
 - 不要让用户在聊天中提供密码。登录只通过 `setup.cmd` 或 `mailhub login`。
+- 每个新功能都要有对应的 MCP 工具，并加进 `test_every_tool_can_be_called_by_the_ai`。
 - 真实发信只在用户明确授权后，发到用户指定的地址。测试一律用 `demo` 或测试服务器。
 - 不要动用户 Outlook 中已有的未发草稿。
 

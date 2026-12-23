@@ -136,3 +136,32 @@ def test_draft_edited_in_webmail_blocks_send(box):
     box.imap.store(n, "+FLAGS", r"(\Deleted)")
     box.imap.expunge()
     assert box.send_draft(d["draft_id"], 1, "school", "发送")["state"] == "rejected" and not box.inbox.got
+
+
+def test_organize_on_a_real_protocol(box):
+    env = box
+    env.imap.create("Archive")
+    find = lambda f="inbox": [m["ref"] for m in env.search_mail(["school"], subject="宿泊費", folder=f)["messages"]]
+    assert "Trash" in {f["id"] for f in env.list_mail_folders("school")["folders"]}
+    env.organize_mail(find(), "read")
+    assert not env.search_mail(["school"], subject="宿泊費", unread=True)["messages"]
+    n = count(env, "INBOX")
+    env.organize_mail(find(), "archive", user_instruction="归档")
+    assert not find() and len(find("Archive")) == 1 and count(env, "INBOX") == n - 1
+    r = env.organize_mail(find("Archive"), "trash", user_instruction="删")  # this server's own Trash is read-only
+    assert "拒绝" in r["failed"]["school"] and not r["done"] and len(find("Archive")) == 1
+    env.imap.delete("Trash"), env.imap.create("Trash")
+    assert env.organize_mail(find("Archive"), "trash", user_instruction="删")["done"] == {"school": 1}
+    assert not find("Archive") and len(find("Trash")) == 1
+    env.organize_mail(find("Trash"), "move", "INBOX", user_instruction="移回")
+    assert len(find()) == 1
+
+
+def test_follow_ups_on_a_real_protocol(box):
+    r = box.follow_ups(days=90, accounts=["school"])
+    ref = next(m["ref"] for m in r["need_my_reply"] if m["subject"] == "宿泊費について")
+    d = box.create_draft(mode="reply", source_ref=ref, body="承知しました")
+    box.send_draft(d["draft_id"], 1, "school", "发")
+    r = box.follow_ups(days=90, wait_days=0, accounts=["school"])
+    assert not any(m["subject"] == "宿泊費について" for m in r["need_my_reply"])
+    assert any(m["subject"] == "Re: 宿泊費について" for m in r["waiting_for_them"])

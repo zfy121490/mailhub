@@ -7,7 +7,7 @@ from .. import mime, secrets
 from ..errors import AuthNeeded
 from .http import HttpProvider
 
-SCOPES = ["https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose"]
+SCOPES = ["https://www.googleapis.com/auth/gmail.modify"]  # read, draft, send, label, trash; no permanent deletion
 
 
 def login(client_file):
@@ -49,14 +49,17 @@ class Gmail(HttpProvider):
         t += [f"before:{q['before'][:10].replace('-', '/')}"] if q["before"] else []
         t += ["has:attachment"] if q["has_attachment"] else []
         t += ["is:unread"] if q["unread"] else []
-        t.append({"inbox": "in:inbox", "sent": "in:sent", "all": "-in:drafts"}[q["folder"]])
+        t.append({"inbox": "in:inbox", "sent": "in:sent", "all": "-in:drafts"}.get(q["folder"], "-in:drafts"))
+        p = {"q": " ".join(t), "maxResults": q["limit"]}
+        if q["folder"] not in ("inbox", "sent", "all"):
+            p["labelIds"] = q["folder"]
         out = []
-        for i in self.call("GET", "/messages", params={"q": " ".join(t), "maxResults": q["limit"]}).json().get("messages", []):
+        for i in self.call("GET", "/messages", params=p).json().get("messages", []):
             m = self.call("GET", f"/messages/{i['id']}", params={"format": "metadata", "metadataHeaders": ["From", "To", "Subject", "Date"]}).json()
             raw = "\r\n".join(f"{h['name']}: {h['value']}" for h in m["payload"].get("headers", [])) + "\r\n\r\n"
             h = mime.parse(raw.encode("utf-8"))
             out.append({"id": m["id"], "folder": q["folder"], "from": h["from"], "to": h["to"], "subject": h["subject"], "date": h["date"],
-                        "unread": "UNREAD" in m.get("labelIds", []), "has_attachment": m["payload"].get("mimeType") == "multipart/mixed"})
+                        "unread": "UNREAD" in m.get("labelIds", []), "has_attachment": m["payload"].get("mimeType") == "multipart/mixed", "thread": m.get("threadId") or m["id"]})
         return out, []
 
     def get(self, rid):
@@ -69,6 +72,18 @@ class Gmail(HttpProvider):
     def thread(self, rid):
         r = self.call("GET", f"/threads/{self.thread_id(rid)}", params={"format": "minimal"}).json()
         return [m["id"] for m in r["messages"] if "DRAFT" not in m.get("labelIds", [])]
+
+    def folders(self):
+        return [{"name": x["name"], "id": x["id"]} for x in self.call("GET", "/labels").json().get("labels", [])]
+
+    def organize(self, ids, action, folder):
+        add, drop = {"read": ([], ["UNREAD"]), "unread": (["UNREAD"], []), "star": (["STARRED"], []), "unstar": ([], ["STARRED"]),
+                     "archive": ([], ["INBOX"]), "move": ([folder], ["INBOX"]), "trash": ([], [])}[action]
+        for i in ids:
+            if action == "trash":
+                self.call("POST", f"/messages/{quote(i, safe='')}/trash")
+            else:
+                self.call("POST", f"/messages/{quote(i, safe='')}/modify", json={"addLabelIds": add, "removeLabelIds": drop})
 
     def save_draft(self, payload, old_id, thread):
         meta = {"message": {"threadId": thread["provider_thread"]} if thread.get("provider_thread") else {}}

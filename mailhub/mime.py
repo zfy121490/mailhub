@@ -54,6 +54,8 @@ def build(sender: str, draft: dict, attachments: list[tuple[str, bytes]], with_b
         m["In-Reply-To"] = t["in_reply_to"]
         m["References"] = " ".join(t.get("references") or [t["in_reply_to"]])
     m.set_content(draft["body"], charset="utf-8", cte="base64")
+    if draft.get("format") == "markdown":
+        m.add_alternative(to_html(draft["body"]), subtype="html", charset="utf-8", cte="base64")
     for name, data in attachments:
         kind, enc = mimetypes.guess_type(name)
         main, sub = (kind if kind and not enc else "application/octet-stream").split("/", 1)
@@ -63,11 +65,23 @@ def build(sender: str, draft: dict, attachments: list[tuple[str, bytes]], with_b
     return m
 
 
+def to_html(text: str) -> str:
+    from markdown_it import MarkdownIt
+    # html=False: tags in the text are shown as text, so quoted mail cannot inject markup
+    page = MarkdownIt("commonmark", {"html": False, "breaks": True}).enable(["table", "strikethrough"]).disable("image").render(text)
+    page = page.replace("<table>", '<table border="1" cellpadding="6" style="border-collapse:collapse">')
+    return f'<html><body style="font-family:sans-serif;font-size:14px;line-height:1.6">{page}</body></html>'
+
+
 def header(value) -> str:
     try:
         return str(make_header(decode_header(str(value or ""))))
     except Exception:
         return str(value or "")
+
+
+def thread_key(h: dict) -> str:
+    return (h["references"] or [h["in_reply_to"] or h["message_id"]])[0]
 
 
 def html_to_text(s: str) -> str:

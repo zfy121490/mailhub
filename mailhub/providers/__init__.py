@@ -4,6 +4,9 @@ save_draft(payload, old_id, thread) -> (remote_id, revision)   creates or replac
 draft_rev(remote_id)                -> current revision, or None when the copy is gone
 send(payload, recipients, remote_id)-> {"provider_id", "sent_copy", "note"}; raises SendRejected or SendUnknown
 find_sent(message_id, remote_id)    -> message ref in the sent folder, or None
+search(query)                       -> (summaries, notes); each summary carries "thread", equal for mails of one conversation
+folders()                           -> [{"name", "id"}]
+organize(ids, action, folder)       -> None; action: read, unread, star, unstar, archive, trash, move
 """
 from .. import store as _s
 

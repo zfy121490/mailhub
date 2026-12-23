@@ -6,9 +6,9 @@ import secrets
 import shutil
 import time
 import unicodedata
-import zipfile
 from pathlib import Path
 
+from . import extract
 from .errors import MailHubError
 from .store import iso
 
@@ -51,32 +51,25 @@ def digest(path) -> str:
     return h.hexdigest()
 
 
-def extract_text(p: Path, limit: int = 3000) -> str:
-    ext = p.suffix.lower()
-    if ext == ".pdf":
-        from pypdf import PdfReader
-        out = ""
-        for page in PdfReader(str(p)).pages[:20]:
-            out += (page.extract_text() or "") + "\n"
-            if len(out) >= limit:
-                break
-        return out[:limit]
-    if ext == ".docx":
-        with zipfile.ZipFile(p) as z:
-            info = z.getinfo("word/document.xml")
-            if info.file_size > 30_000_000:
-                raise MailHubError("文档过大，无法预览。")
-            x = z.read(info).decode("utf-8", "replace")
-        return re.sub(r"<[^>]+>", "", x.replace("</w:p>", "\n"))[:limit]
-    if ext in {".txt", ".md", ".csv", ".json", ".html", ".log"}:
-        b = p.read_bytes()[: limit * 4]
-        for enc in ("utf-8-sig", "cp932", "gb18030"):
-            try:
-                return b.decode(enc)[:limit]
-            except UnicodeDecodeError:
-                continue
-        return b.decode("utf-8", "replace")[:limit]
-    return ""
+def extract_text(p: Path, limit: int = 3000, use_ocr=True, language="auto", pages=10) -> tuple[str, bool]:
+    if p.suffix.lower() not in extract.IMAGES | extract.TEXTS | extract.OFFICE | {".pdf"}:
+        return "", False
+    if p.stat().st_size > 60_000_000:
+        raise MailHubError(f"{p.name} 太大，无法读取文字。")
+    return extract.extract(p.name, p.read_bytes(), limit, use_ocr, language, pages)
+
+
+def indexed_text(store, p: Path, use_ocr) -> str:
+    """Text for searching, remembered until the file changes."""
+    st = p.stat()
+    key = hashlib.sha256(f"{p}|{st.st_size}|{st.st_mtime_ns}|{int(use_ocr)}".encode()).hexdigest()
+    r = store.one("SELECT text FROM texts WHERE key=?", key)
+    if r:
+        return r["text"]
+    text = norm(extract_text(p, 20000, use_ocr, pages=3)[0])
+    with store.tx() as c:
+        c.execute("INSERT OR REPLACE INTO texts VALUES(?,?)", (key, text))
+    return text
 
 
 def describe(p: Path) -> dict:
@@ -84,7 +77,7 @@ def describe(p: Path) -> dict:
     return {"path": str(p), "name": p.name, "size": s.st_size, "modified": iso(s.st_mtime)}
 
 
-def find(store, query="", extensions=None, modified_after=None, modified_before=None, search_content=False, limit=20) -> dict:
+def find(store, query="", extensions=None, modified_after=None, modified_before=None, search_content=False, ocr=False, limit=20) -> dict:
     from datetime import datetime
     terms = [norm(t) for t in query.split()]
     exts = {("." + e.lower().lstrip(".")) for e in extensions or []}
@@ -93,7 +86,7 @@ def find(store, query="", extensions=None, modified_after=None, modified_before=
     allowed = roots(store)
     if not allowed:
         raise MailHubError("还没有开放任何本地目录。请用户在本机运行：mailhub roots add <目录>")
-    hits, seen, scanned, deadline, partial = [], set(), 0, time.monotonic() + 25, False
+    hits, seen, scanned, deadline, partial = [], set(), 0, time.monotonic() + (90 if ocr else 25), False
     for root in allowed:
         for d, subs, names in os.walk(root):  # does not follow links or junctions
             subs[:] = [s for s in subs if s.casefold() not in SKIP_DIRS]
@@ -114,9 +107,11 @@ def find(store, query="", extensions=None, modified_after=None, modified_before=
                     matched = "name"
                     if terms and score < len(terms) and search_content and time.monotonic() < deadline:
                         try:
-                            text = norm(extract_text(check(store, p), 20000))
+                            text = indexed_text(store, check(store, p), ocr)
                         except Exception:
                             text = ""
+                        if time.monotonic() > deadline:
+                            partial = True
                         full = sum(t in where or t in text for t in terms)
                         if full > score:
                             score, matched = full, "content"

@@ -7,6 +7,7 @@ charset-normalizer==3.5.3
 click==8.5.1
 colorama==0.4.6
 cryptography==51.0.1
+et_xmlfile==2.0.0
 filelock==4.7.0
 google-auth==2.63.7
 google-auth-oauthlib==1.6.0
@@ -22,13 +23,17 @@ jaraco.functools==4.6.0
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 keyring==25.7.0
+markdown-it-py==4.4.0
 mcp==2.4.1
 mcp-types==2.4.1
+mdurl==0.1.2
 more-itertools==11.2.1
 msal==1.40.0
 oauthlib==4.0.1
+openpyxl==3.1.5
 opentelemetry-api==1.46.2
 packaging==26.4
+pillow==13.0.0
 pyasn1==0.6.5
 pyasn1_modules==0.4.2
 pycparser==3.12
@@ -37,6 +42,7 @@ pydantic_core==2.50.5
 Pygments==2.21.1
 PyJWT==2.15.1
 pypdf==7.4.2
+pypdfium2==5.16.0
 python-multipart==0.0.37
 pywin32==312
 pywin32-ctypes==0.2.3
@@ -51,3 +57,10 @@ typing-inspection==0.4.5
 typing_extensions==4.16.0
 urllib3==2.8.1
 uvicorn==0.58.0
+winrt-runtime==4.2.1
+winrt-Windows.Foundation==4!10.0.28000.3231
+winrt-Windows.Foundation.Collections==4!10.0.28000.3231
+winrt-Windows.Globalization==4!10.0.28000.3231
+winrt-Windows.Graphics.Imaging==4!10.0.28000.3231
+winrt-Windows.Media.Ocr==4!10.0.28000.3231
+winrt-Windows.Storage.Streams==4!10.0.28000.3231

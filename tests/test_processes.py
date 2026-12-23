@@ -27,7 +27,7 @@ def test_two_clients_share_drafts_and_send_once(env):
     async def go():
         async with Client(server(env, "claude")) as a, Client(server(env, "codex")) as b:
             ta, tb = await a.list_tools(), await b.list_tools()
-            assert [t.name for t in ta.tools] == [t.name for t in tb.tools] and len(ta.tools) == 16
+            assert [t.name for t in ta.tools] == [t.name for t in tb.tools] and len(ta.tools) == 38
             path = str(env.docs / "2026-12 学会" / "宿泊領収書.txt")
             d = await call(a, "create_draft", account="jaist", to=["x@example.org"], subject="日本語", body="中文", attachments=[path])
             d = await call(b, "update_draft", draft_id=d["draft_id"], base_version=1, body="新しい本文")

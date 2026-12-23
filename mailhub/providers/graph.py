@@ -50,7 +50,8 @@ class Graph(HttpProvider):
         return {"address": me.get("mail") or me.get("userPrincipalName")}
 
     def search(self, q):
-        path = {"inbox": "/me/mailFolders/inbox/messages", "sent": "/me/mailFolders/sentitems/messages", "all": "/me/messages"}[q["folder"]]
+        path = {"inbox": "/me/mailFolders/inbox/messages", "sent": "/me/mailFolders/sentitems/messages", "all": "/me/messages"}.get(
+            q["folder"], f"/me/mailFolders/{quote(q['folder'], safe='')}/messages")
         clean = lambda s: s.replace('"', " ").replace("\\", " ").strip()
         kql = [clean(q["text"])] if q["text"] else []
         for k, v in (("from", q["sender"]), ("subject", q["subject"])):
@@ -63,7 +64,7 @@ class Graph(HttpProvider):
         if q["has_attachment"]:
             kql.append("hasAttachments:true")
         p = {"$top": str(min(100, q["limit"] * (3 if q["unread"] else 1))),
-             "$select": "id,subject,from,toRecipients,receivedDateTime,hasAttachments,isRead,isDraft"}
+             "$select": "id,subject,from,toRecipients,receivedDateTime,hasAttachments,isRead,isDraft,conversationId"}
         if kql:
             p["$search"] = '"' + " AND ".join(kql) + '"'
         else:
@@ -76,7 +77,7 @@ class Graph(HttpProvider):
             out.append({"id": m["id"], "folder": q["folder"], "from": [who(m["from"])] if m.get("from") else [],
                         "to": [who(t) for t in m.get("toRecipients", [])], "subject": m.get("subject") or "",
                         "date": datetime.fromisoformat(m["receivedDateTime"]).astimezone().isoformat(timespec="seconds"),
-                        "unread": not m.get("isRead"), "has_attachment": m.get("hasAttachments", False)})
+                        "unread": not m.get("isRead"), "has_attachment": m.get("hasAttachments", False), "thread": m.get("conversationId") or m["id"]})
         return out[:q["limit"]], []
 
     def get(self, rid):
@@ -87,6 +88,20 @@ class Graph(HttpProvider):
         r = self.call("GET", "/me/messages", params={"$filter": f"conversationId eq '{cid.replace(chr(39), chr(39) * 2)}'",
                                                      "$select": "id,receivedDateTime,isDraft", "$top": "50"}).json()["value"]
         return [m["id"] for m in sorted(r, key=lambda m: m["receivedDateTime"]) if not m.get("isDraft")]
+
+    def folders(self):
+        r = self.call("GET", "/me/mailFolders", params={"$top": "100", "$select": "id,displayName"}).json()["value"]
+        return [{"name": f["displayName"], "id": f["id"]} for f in r]
+
+    def organize(self, ids, action, folder):
+        for i in ids:
+            path = f"/me/messages/{quote(i, safe='')}"
+            if action in ("read", "unread"):
+                self.call("PATCH", path, json={"isRead": action == "read"})
+            elif action in ("star", "unstar"):
+                self.call("PATCH", path, json={"flag": {"flagStatus": "flagged" if action == "star" else "notFlagged"}})
+            else:
+                self.call("POST", path + "/move", json={"destinationId": {"archive": "archive", "trash": "deleteditems"}.get(action, folder)})
 
     def save_draft(self, payload, old_id, thread):
         big = len(payload["mime"]) > SMALL

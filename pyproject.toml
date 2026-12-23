@@ -4,12 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mailhub"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local multi-account mail assistant shared by Claude and Codex over MCP"
 requires-python = ">=3.12"
 dependencies = [
   "mcp>=2.4,<3", "keyring>=25", "httpx>=0.28,<1", "msal>=1.30",
   "google-auth>=2.40", "google-auth-oauthlib>=1.2", "filelock>=4", "pypdf>=6",
+  "openpyxl>=3.1", "markdown-it-py>=4", "pypdfium2>=5", "pillow>=12",
+  "winrt-runtime>=3; sys_platform == 'win32'", "winrt-Windows.Media.Ocr>=3; sys_platform == 'win32'",
+  "winrt-Windows.Globalization>=3; sys_platform == 'win32'", "winrt-Windows.Graphics.Imaging>=3; sys_platform == 'win32'",
+  "winrt-Windows.Storage.Streams>=3; sys_platform == 'win32'", "winrt-Windows.Foundation>=3; sys_platform == 'win32'",
+  "winrt-Windows.Foundation.Collections>=3; sys_platform == 'win32'",
 ]
 [project.optional-dependencies]
 dev = ["pytest>=9", "aiosmtpd>=1.4", "pymap>=0.36; sys_platform != 'win32'"]

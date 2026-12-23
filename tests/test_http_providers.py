@@ -138,3 +138,22 @@ def test_outlook_accepted_but_timed_out_and_large_file(env, monkeypatch):
     assert fake.up == big.read_bytes() and fake.m["id1"]["att"] == ["大.bin"] and not d["warnings"]
     fake.fault = "accepted_timeout"
     assert env.send_draft(d["draft_id"], 1, "outlook", "发")["state"] == "accepted" and fake.sends == 1
+
+
+def test_organize_requests(env, monkeypatch):
+    seen = []
+
+    def fake(r):
+        seen.append((r.method, "/" + r.url.path.split("/me/")[-1], json.loads(r.content) if r.content else None))
+        return httpx.Response(200, json={})
+    for cls in (Graph, Gmail):
+        monkeypatch.setattr(cls, "transport", httpx.MockTransport(fake))
+        monkeypatch.setattr(cls, "token", lambda self: "t")
+    add(env.store, "outlook", "outlook", "me@outlook.example")
+    add(env.store, "gmail", "gmail", "me@gmail.example")
+    for a in ("read", "archive", "trash"):
+        env.organize_mail(["outlook:x", "gmail:y"], a, user_instruction="整理")
+    assert seen == [
+        ("PATCH", "/messages/x", {"isRead": True}), ("POST", "/messages/y/modify", {"addLabelIds": [], "removeLabelIds": ["UNREAD"]}),
+        ("POST", "/messages/x/move", {"destinationId": "archive"}), ("POST", "/messages/y/modify", {"addLabelIds": [], "removeLabelIds": ["INBOX"]}),
+        ("POST", "/messages/x/move", {"destinationId": "deleteditems"}), ("POST", "/messages/y/trash", None)]
