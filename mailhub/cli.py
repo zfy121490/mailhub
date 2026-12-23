@@ -20,10 +20,11 @@ PRESETS = {
     "qq": {"imap_host": "imap.qq.com", "smtp_host": "smtp.qq.com", "append_sent": True, "auth_hint": "QQ 邮箱要用授权码，不是 QQ 密码。"},
     "gmail-app": {"imap_host": "imap.gmail.com", "smtp_host": "smtp.gmail.com", "append_sent": False,
                   "auth_hint": "需要 Google 应用专用密码（先开启两步验证）。"},
-    "outlook": {}, "gmail": {}, "imap": {}, "demo": {},
+    "outlook-app": {}, "outlook": {}, "gmail": {}, "imap": {}, "demo": {},
 }
-HELP = {"jaist": "学校邮箱，校外也能用（需先在 Mail-DA 开启）", "jaist-vpn": "学校邮箱，仅校内或 SSL-VPN", "outlook": "个人 Outlook.com（OAuth）",
-        "gmail": "Gmail（OAuth）", "gmail-app": "Gmail（应用专用密码）", "qq": "QQ 邮箱（授权码）"}
+HELP = {"jaist": "学校邮箱，校外也能用（需先在 Mail-DA 开启）", "jaist-vpn": "学校邮箱，仅校内或 SSL-VPN", "outlook": "个人 Outlook.com（OAuth，需注册应用）",
+        "gmail": "Gmail（OAuth）", "gmail-app": "Gmail（应用专用密码）", "qq": "QQ 邮箱（授权码）",
+        "outlook-app": "已在经典版 Outlook 中登录的邮箱（不用密码）"}
 
 
 def ask(q, default=""):
@@ -57,6 +58,8 @@ def login(store, alias):
     kind, s = a["provider"], a["settings"]
     if kind == "demo":
         return {"address": a["address"]}
+    if kind == "outlook-app":
+        return providers.make(store, a).check()
     if kind == "outlook":
         from .providers import graph
         import httpx
@@ -133,7 +136,7 @@ def setup(store):
                     print(f"  {i} {HELP[k]}")
                 k = kinds[int(ask("类型")) - 1]
                 address = ask("邮箱地址")
-                alias = ask("别名", {"jaist-vpn": "jaist", "gmail-app": "gmail"}.get(k, k))
+                alias = ask("别名", {"jaist-vpn": "jaist", "gmail-app": "gmail", "outlook-app": "outlook"}.get(k, k))
                 s, user = {}, None
                 if k.startswith("jaist"):
                     user = ask("学校用户 ID", address.split("@")[0])

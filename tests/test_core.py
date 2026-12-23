@@ -188,7 +188,8 @@ def test_too_large_is_refused(env):
     assert not env.list_drafts()["drafts"]
 
 
-@pytest.mark.parametrize("bad", ["x", "a@b", "a@example.org\r\nBcc: z@example.org", "a@example.org, b@example.org"])
+@pytest.mark.parametrize("bad", ["x", "a@b", "a@example.org\r\nBcc: z@example.org", "a@example.org, b@example.org",
+                                 "a@example.org, B <b@example.org>", "A <a@example.org> <b@example.org>"])
 def test_bad_recipients(env, bad):
     with pytest.raises(MailHubError):
         draft(env, to=[bad])
@@ -198,3 +199,14 @@ def test_audit_log_has_no_contents(env):
     d = draft(env, subject="秘密の件名", body="秘密の本文")
     env.send_draft(d["draft_id"], 1, "jaist", "发送")
     assert "秘密" not in str(env.store.all("SELECT * FROM events"))
+
+
+def test_names_with_commas_and_brackets(env):
+    names = ["YAMADA, Taro <h@example.org>", "株式会社 (送信専用) <r@example.org>", "李, 明 <l@example.org>"]
+    d = draft(env, to=names)
+    assert d["to"] == names
+    s = env.send_draft(d["draft_id"], 1, "jaist", "发")
+    assert mime.parse(env.provider("jaist").get(s["provider_id"]))["to"] == names
+    for n in names:
+        ref = incoming(env, From=mime._addr(n), Message_ID=f"<{n[-6]}@x>")
+        assert env.create_draft(mode="reply", source_ref=ref, body="x")["to"] == [n]

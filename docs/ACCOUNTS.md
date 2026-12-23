@@ -25,6 +25,10 @@ JAIST 官方提示：QQ 邮箱发往 JAIST 的邮件有时无法送达。
 
 ## 个人 Outlook.com
 
+**推荐：经典版 Outlook。** 在电脑上打开 Outlook (classic) 并登录该邮箱，再在向导中选“已在经典版 Outlook 中登录的邮箱”，填地址即可，不需要密码。经典版要保持安装和登录，不必一直开着窗口。
+
+### 备选：自己注册应用（OAuth）
+
 需要自己的 Microsoft 应用编号：
 
 1. 登录 <https://entra.microsoft.com>，进入“应用注册”并新建。账户类型选“仅个人 Microsoft 帐户”。

@@ -331,7 +331,7 @@ class Features:
         need(user_instruction)
         if kind not in HELP:
             raise MailHubError("类型只能是 " + "、".join(HELP))
-        alias = alias or {"jaist-vpn": "jaist", "gmail-app": "gmail"}.get(kind, kind)
+        alias = alias or {"jaist-vpn": "jaist", "gmail-app": "gmail", "outlook-app": "outlook"}.get(kind, kind)
         add(self.store, alias, kind, address, user_id or None)
         return {"account": alias, "next": "发送权限默认关闭。用户需要在电脑前登录：调用 open_login_window。不要在聊天中索取密码。"}
 
@@ -381,6 +381,8 @@ class Features:
         a = self.store.account(account)
         if a["provider"] == "demo":
             raise MailHubError("模拟账号不需要登录。")
+        if a["provider"] == "outlook-app":
+            raise MailHubError("这个账号使用经典版 Outlook 的登录。请用户在电脑上打开 Outlook (classic) 登录。")
         background.open_login_window(account)
         return {"opened": account, "next": "登录窗口已在电脑屏幕上打开。用户需要在电脑前输入密码或授权码，不要让用户发到聊天中。完成后用 check_account 检查。"}
 

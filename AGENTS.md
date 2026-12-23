@@ -7,7 +7,7 @@
 - `mailhub/core.py`：全部业务规则。发送状态 `claimed → sending → accepted / rejected / unknown`。
 - `mailhub/store.py`：共享 SQLite，位于 `~/.mailhub`。不要放到 AppData，打包版客户端可能各有一份重定向副本。
 - `mailhub/files.py`：开放目录检查、搜索、附件副本。`mailhub/mime.py`：生成与解析邮件。
-- `mailhub/providers/`：`imap_smtp`（JAIST、QQ、Gmail 应用密码）、`graph`（Outlook）、`gmail`、`demo`（模拟）。
+- `mailhub/providers/`：`imap_smtp`（JAIST、QQ、Gmail 应用密码）、`outlook_app`（经典版 Outlook，COM 对象只能在它的专用线程中使用）、`graph`（Outlook OAuth）、`gmail`、`demo`（模拟）。
 - `mailhub/features.py`：联系人、整理、摘要、定时、设置。`mailhub/extract.py`：提取和识别文字。`mailhub/background.py`：计划任务、通知、登录窗口。
 - `mailhub/server.py`：MCP 工具。`mailhub/cli.py`：用户命令和向导。`mailhub/clients.py`：客户端配置。
 

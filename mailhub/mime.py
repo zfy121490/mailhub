@@ -15,16 +15,25 @@ from .errors import MailHubError
 ADDR = re.compile(r"^[^@\s<>,;:\"]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
 
 
+def split(item: str) -> tuple[str, str]:
+    """'Name <addr>' or 'addr'. Names may hold commas or brackets without quotes, such as 'YAMADA, Taro <x@y>'."""
+    m = re.fullmatch(r"\s*(.*?)\s*<\s*([^<>\s]+)\s*>\s*", item, re.S)
+    name, addr = (m[1], m[2]) if m else ("", item.strip())
+    if len(name) > 1 and name[0] == name[-1] == '"':
+        name = re.sub(r"\\(.)", r"\1", name[1:-1])
+    return re.sub(r"\s+", " ", name).strip(), addr
+
+
 def addresses(items) -> list[str]:
     """Normalize recipients to 'Name <addr>' or 'addr'; reject anything malformed."""
     out, seen = [], set()
     for item in items or []:
         if re.search(r"[\r\n]", item):
             raise MailHubError("收件人中含有换行，已拒绝。")
-        pairs = getaddresses([item])
-        if len(pairs) != 1 or not ADDR.match(pairs[0][1]):
-            raise MailHubError(f"收件地址无效：{item!r}")
-        name, addr = pairs[0]
+        name, addr = split(item)
+        # an address inside the name can be a second recipient that would silently be lost
+        if not ADDR.match(addr) or re.search(r"[<>]", name) or ("@" in name and re.search(r"[,;]", name)):
+            raise MailHubError(f"收件地址无效：{item!r}。每个收件人单独写一项。")
         if addr.casefold() not in seen:
             seen.add(addr.casefold())
             out.append(f"{name} <{addr}>" if name else addr)
@@ -32,11 +41,11 @@ def addresses(items) -> list[str]:
 
 
 def bare(item: str) -> str:
-    return getaddresses([item])[0][1]
+    return split(item)[1]
 
 
 def _addr(item):
-    name, addr = getaddresses([item])[0]
+    name, addr = split(item)
     return Address(display_name=name, addr_spec=addr)
 
 
@@ -109,7 +118,17 @@ def parse(raw: bytes) -> dict:
             (plain if part.get_content_type() == "text/plain" else rich).append(text)
 
     def lst(h):
-        return [f"{n} <{a}>" if n else a for n, a in getaddresses([str(v) for v in m.get_all(h, [])]) if a]
+        out = []
+        for v in m.get_all(h, []):
+            try:
+                pairs = [(x.display_name, x.addr_spec) for x in v.addresses]
+            except Exception:
+                pairs = getaddresses([str(v)])
+            for n, a in pairs:
+                n = re.sub(r"[\s<>]+", " ", n or "").strip()
+                if "@" in a:
+                    out.append(f"{n} <{a}>" if n else a)
+        return out
     try:
         date = parsedate_to_datetime(str(m["Date"])).astimezone().isoformat(timespec="seconds")
     except Exception:

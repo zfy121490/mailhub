@@ -205,9 +205,9 @@ def build(client: str = "unknown", base=None) -> MCPServer:
         return hub.set_identity(account, display_name, signature)
 
     @tool(RW)
-    def add_account(kind: Literal["jaist", "jaist-vpn", "outlook", "gmail", "gmail-app", "qq"], address: str, user_instruction: str,
+    def add_account(kind: Literal["jaist", "jaist-vpn", "outlook", "gmail", "gmail-app", "qq", "outlook-app"], address: str, user_instruction: str,
                     alias: str = "", user_id: str = "") -> dict:
-        """添加邮箱账号（不含密码）。jaist 校外可用，jaist-vpn 仅校内或 VPN，gmail-app 用应用专用密码。JAIST 填 user_id。"""
+        """添加邮箱账号（不含密码）。jaist 校外可用，jaist-vpn 仅校内或 VPN，gmail-app 用应用专用密码。outlook-app 使用已在经典版 Outlook 登录的账号，不需要密码。JAIST 填 user_id。"""
         return hub.add_account(kind, address, user_instruction, alias, user_id)
 
     @tool(DANGER)

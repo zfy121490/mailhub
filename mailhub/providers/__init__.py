@@ -19,6 +19,8 @@ def make(store: "_s.Store", account: dict):
         from .imap_smtp import ImapSmtp as P
     elif kind == "outlook":
         from .graph import Graph as P
+    elif kind == "outlook-app":
+        from .outlook_app import OutlookApp as P
     elif kind == "gmail":
         from .gmail import Gmail as P
     else:
