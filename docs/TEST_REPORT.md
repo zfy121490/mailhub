@@ -3,7 +3,7 @@
 | 范围 | 环境 | 结果 |
 |---|---|---|
 | 核心、双进程、客户端配置、Outlook/Gmail 模拟 HTTP | Windows，Python 3.13 | 45 通过 |
-| IMAP/SMTP 适配器，对本机真实协议服务器（pymap、aiosmtpd） | WSL，Python 3.14 | 7 通过 |
+| IMAP/SMTP 适配器，对本机真实协议服务器（pymap、aiosmtpd） | WSL，Python 3.14 | 8 通过 |
 | 按已安装的客户端配置启动两个服务，跑完整场景（模拟账号） | Windows | 通过 |
 | Windows 计划任务到点发出定时邮件（模拟账号）；登录窗口能弹出 | Windows | 通过 |
 | 与 JAIST、QQ、Gmail 收发服务器建立 TLS 连接，不登录 | Windows | 8 台全部通过 |
@@ -22,4 +22,4 @@
 
 ## 尚未验证
 
-真实账号的登录、搜索、草稿、回复、发送、整理、已发送副本和授权刷新；Claude Desktop 与 Codex 应用内的实际调用；手机远程调用。
+真实账号的发送、回复、整理和已发送副本；Gmail 与 Outlook 的全部真实操作（JAIST 与 QQ 的登录、搜索、读信、草稿已通过，见 PROGRESS.md）；Claude Desktop 与 Codex 应用内的实际调用；手机远程调用。

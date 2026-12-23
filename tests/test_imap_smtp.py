@@ -165,3 +165,14 @@ def test_follow_ups_on_a_real_protocol(box):
     r = box.follow_ups(days=90, wait_days=0, accounts=["school"])
     assert not any(m["subject"] == "宿泊費について" for m in r["need_my_reply"])
     assert any(m["subject"] == "Re: 宿泊費について" for m in r["waiting_for_them"])
+
+
+def test_thread_when_the_server_ignores_references(box, monkeypatch):
+    """QQ Mail answers a References search with every message in the folder."""
+    from mailhub.providers.imap_smtp import ImapSmtp
+    ref = next(m["ref"] for m in box.search_mail(["school"], subject="宿泊費")["messages"])
+    d = box.create_draft(mode="reply", source_ref=ref, body="承知しました")
+    box.send_draft(d["draft_id"], 1, "school", "发")
+    real = ImapSmtp._uids
+    monkeypatch.setattr(ImapSmtp, "_uids", lambda self, m, args, lit=None: real(self, m, ["ALL"] if "References" in args else args, lit))
+    assert [m["subject"] for m in box.read_thread(ref)["messages"]] == ["宿泊費について", "Re: 宿泊費について"]

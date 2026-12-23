@@ -117,7 +117,8 @@ class Hub(Features):
         p = self.provider(alias, "read")
         ids = p.thread(rid)
         limit = max(1, min(limit, 30))
-        msgs = [self._view(f"{alias}:{i}", p.get(i), 6000) for i in ids[-60:]]
+        raws = p.get_many(ids[-60:]) if hasattr(p, "get_many") else {i: p.get(i) for i in ids[-60:]}
+        msgs = [self._view(f"{alias}:{i}", raw, 6000) for i, raw in raws.items()]
         uniq = {m.get("message_id") or m["ref"]: m for m in msgs}  # the same mail can be in two folders
         msgs = sorted(uniq.values(), key=lambda m: _when(m.get("date")))
         return {"notice": UNTRUSTED, "account": alias, "total": len(msgs), "messages": msgs[-limit:]}

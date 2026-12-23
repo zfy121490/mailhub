@@ -284,15 +284,48 @@ class ImapSmtp(Provider):
 
     def thread(self, rid):
         me = mime.parse(self.get(rid))
-        root = (me["references"] or [me["message_id"]])[0]
+        known = {me["message_id"], me["in_reply_to"], *me["references"]} - {""}
         found = {}
         with self._imap() as m:
             for folder in dict.fromkeys([unpack(rid)[0], "INBOX", self._special(m, "sent")]):
                 v = self._select(m, folder)
-                for mid in {root, me["message_id"]} - {""}:
-                    for uid in self._by_message_id(m, mid) + self._uids(m, ["HEADER", "References", quote(mid)]):
+                uids = set()
+                for mid in list(known)[-20:]:
+                    uids.update(self._by_message_id(m, mid))
+                for mid in {(me["references"] or [me["message_id"]])[0], me["message_id"]} - {""}:
+                    # QQ ignores this condition and returns the whole folder: keep recent ones and check them below
+                    uids.update(self._uids(m, ["HEADER", "References", quote(mid)])[-200:])
+                for uid, h in self._headers(m, sorted(uids, key=int)):
+                    if known & {h["message_id"], h["in_reply_to"], *h["references"]}:
                         found[pack(folder, v, uid)] = 1
         return list(found) or [rid]
+
+    def _headers(self, m, uids):
+        for i in range(0, len(uids), 100):
+            ok, d = m.uid("FETCH", ",".join(uids[i:i + 100]), f"(UID {FIELDS})")
+            for j, r in enumerate(d or []):
+                if isinstance(r, tuple):
+                    tail = d[j + 1] if j + 1 < len(d) and isinstance(d[j + 1], bytes) else b""
+                    uid = re.search(rb"\bUID (\d+)", r[0] + b" " + tail)
+                    if uid:
+                        yield uid[1].decode(), mime.parse(r[1])
+
+    def get_many(self, ids):
+        """Several messages over one connection."""
+        out, by = {}, {}
+        for rid in ids:
+            folder, v, uid = unpack(rid)
+            by.setdefault((folder, v), []).append((uid, rid))
+        with self._imap() as m:
+            for (folder, v), items in by.items():
+                if self._select(m, folder) != v:
+                    continue
+                for uid, rid in items:
+                    ok, d = m.uid("FETCH", uid, "(BODY.PEEK[])")
+                    for r in d or []:
+                        if isinstance(r, tuple):
+                            out[rid] = r[1]
+        return out
 
     # drafts: MailHub only ever replaces a copy whose Message-ID it wrote itself
     def _append(self, m, folder, raw, flag, mid):
