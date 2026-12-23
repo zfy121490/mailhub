@@ -7,6 +7,7 @@ from mailhub.core import Hub
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("MAILHUB_NO_TOAST", "1")
+    monkeypatch.setenv("MAILHUB_LANG", "zh")
     base = tmp_path / "home"
     monkeypatch.setenv("MAILHUB_HOME", str(base))
     docs = tmp_path / "材料"

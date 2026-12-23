@@ -1,6 +1,8 @@
 # MailHub
 
-在一台 Windows 电脑上，让 Claude 和 Codex 用中文指令共同管理多个邮箱：搜索、阅读、找本地附件、写草稿、按明确指令发送、定时发送、整理和摘要。全部功能都是 AI 可以直接调用的工具（38 个）。
+中文 | [English](README.en.md) | [日本語](README.ja.md)
+
+在一台 Windows 电脑上，让 Claude 和 Codex 用中文、英语或日语指令共同管理多个邮箱：搜索、阅读、找本地附件、写草稿、按明确指令发送、定时发送、整理和摘要。全部功能都是 AI 可以直接调用的工具（39 个）。
 
 两个客户端各自启动一个本地 MCP 进程，共用 `C:\Users\<用户>\.mailhub` 中的账号配置、草稿、版本号、发送记录和锁。没有公网端口，也不需要服务器。
 
@@ -14,9 +16,13 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 加 `-Demo` 会添加一个模拟邮箱和 `demo/` 中的虚构文件。更新时先 `git pull`，再运行同一条命令。安装后重启 Claude Desktop 和 Codex。
 
+## 语言
+
+提示信息、设置向导和工具说明支持中文、英语和日语，默认跟随 Windows 的显示语言（不是这三种时用英语）。切换方法：对 AI 说“把 MailHub 切换成日语”，或在 `setup.cmd` 中选 `6`，或运行 `mailhub.cmd language ja`（`zh`、`en`、`ja`、`auto`）。提示信息立即切换，工具说明在重启 Claude 和 Codex 后切换。写邮件用什么语言不受影响，直接告诉 AI 即可。
+
 ## 添加邮箱
 
-双击 `setup.cmd`，按中文提示操作。各邮箱要准备什么见 [docs/ACCOUNTS.md](docs/ACCOUNTS.md)。密码只在这个窗口里输入，不要发到聊天中。
+双击 `setup.cmd`，按提示操作。各邮箱要准备什么见 [docs/ACCOUNTS.md](docs/ACCOUNTS.md)。密码只在这个窗口里输入，不要发到聊天中。
 
 常用命令：
 
@@ -38,7 +44,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | 发送 | 立即发送、定时发送、取消定时、核实结果 |
 | 整理 | 已读、星标、归档、移动、移到垃圾箱（不会永久删除） |
 | 跟进 | 每日摘要，等我回复和等对方回复的会话 |
-| 设置 | 添加账号、权限、开放目录、姓名签名、打开登录窗口。密码只能由用户在电脑前输入 |
+| 设置 | 添加账号、权限、开放目录、姓名签名、语言、打开登录窗口。密码只能由用户在电脑前输入 |
 
 定时发送和每日通知由 Windows 计划任务 `MailHub` 每 5 分钟执行一次，需要电脑开机、已登录并联网。文字识别在本机完成。
 

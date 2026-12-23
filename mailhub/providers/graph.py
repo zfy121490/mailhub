@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 from .. import secrets
 from ..errors import AuthNeeded, MailHubError
+from ..i18n import tr
 from .http import HttpProvider
 
 SCOPES = ["Mail.ReadWrite", "Mail.Send", "User.Read"]
@@ -25,7 +26,7 @@ def login(alias, client_id, address):
     a, cache = app(alias, client_id)
     r = a.acquire_token_interactive(SCOPES, login_hint=address, prompt="select_account")
     if "access_token" not in r:
-        raise AuthNeeded(f"Microsoft 登录失败：{r.get('error', 'unknown')}")
+        raise AuthNeeded(tr("Microsoft 登录失败：{0}", r.get('error', 'unknown')))
     return r["access_token"], cache
 
 
@@ -37,7 +38,7 @@ class Graph(HttpProvider):
         acc = a.get_accounts()
         r = a.acquire_token_silent(SCOPES, account=acc[0]) if acc else None
         if not r or "access_token" not in r:
-            raise AuthNeeded(f"{self.alias} 需要重新登录。请用户在本机运行：mailhub login {self.alias}")
+            raise AuthNeeded(tr("{0} 需要重新登录。请用户在本机运行：mailhub login {1}", self.alias, self.alias))
         if cache.has_state_changed:
             secrets.put(f"{self.alias}/msal", cache.serialize())
         return r["access_token"]

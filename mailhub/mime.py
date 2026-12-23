@@ -11,6 +11,7 @@ from email.parser import BytesParser
 from email.utils import format_datetime, getaddresses, parsedate_to_datetime
 
 from .errors import MailHubError
+from .i18n import tr
 
 ADDR = re.compile(r"^[^@\s<>,;:\"]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
 
@@ -29,11 +30,11 @@ def addresses(items) -> list[str]:
     out, seen = [], set()
     for item in items or []:
         if re.search(r"[\r\n]", item):
-            raise MailHubError("收件人中含有换行，已拒绝。")
+            raise MailHubError(tr("收件人中含有换行，已拒绝。"))
         name, addr = split(item)
         # an address inside the name can be a second recipient that would silently be lost
         if not ADDR.match(addr) or re.search(r"[<>]", name) or ("@" in name and re.search(r"[,;]", name)):
-            raise MailHubError(f"收件地址无效：{item!r}。每个收件人单独写一项。")
+            raise MailHubError(tr("收件地址无效：{0!r}。每个收件人单独写一项。", item))
         if addr.casefold() not in seen:
             seen.add(addr.casefold())
             out.append(f"{name} <{addr}>" if name else addr)

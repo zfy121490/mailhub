@@ -6,6 +6,7 @@ import zipfile
 from pathlib import Path
 
 from .errors import MailHubError
+from .i18n import tr
 
 IMAGES = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".gif", ".webp"}
 TEXTS = {".txt", ".md", ".csv", ".json", ".html", ".htm", ".log"}
@@ -21,7 +22,7 @@ def ocr(images, language="auto") -> str:
         from winrt.windows.media.ocr import OcrEngine
         from winrt.windows.storage.streams import DataWriter, InMemoryRandomAccessStream
     except ImportError:
-        raise MailHubError("文字识别只能在 Windows 上使用。") from None
+        raise MailHubError(tr("文字识别只能在 Windows 上使用。")) from None
 
     async def read(png, tag):
         s = InMemoryRandomAccessStream()
@@ -32,7 +33,7 @@ def ocr(images, language="auto") -> str:
         bmp = await (await BitmapDecoder.create_async(s)).get_software_bitmap_async()
         engine = OcrEngine.try_create_from_language(Language(tag))
         if engine is None:
-            raise MailHubError(f"Windows 没有安装 {tag} 的文字识别组件。")
+            raise MailHubError(tr("Windows 没有安装 {0} 的文字识别组件。", tag))
         text = "\n".join(line.text for line in (await engine.recognize_async(bmp)).lines)
         return re.sub(rf"(?<={CJK}) +(?={CJK})", "", text)
 
@@ -69,7 +70,7 @@ def ocr(images, language="auto") -> str:
 
 def _zip_xml(z, name):
     if z.getinfo(name).file_size > MAX_PART:
-        raise MailHubError("文档过大，无法预览。")
+        raise MailHubError(tr("文档过大，无法预览。"))
     return z.read(name).decode("utf-8", "replace")
 
 
@@ -99,7 +100,7 @@ def extract(name: str, data: bytes, limit: int = 3000, use_ocr: bool = True, lan
     if ext == ".xlsx":
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             if sum(i.file_size for i in z.infolist()) > 10 * MAX_PART:
-                raise MailHubError("表格过大，无法预览。")
+                raise MailHubError(tr("表格过大，无法预览。"))
         from openpyxl import load_workbook
         out = ""
         for ws in load_workbook(io.BytesIO(data), read_only=True, data_only=True).worksheets:

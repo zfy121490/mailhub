@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .. import mime
 from ..errors import AuthNeeded, MailHubError, Offline, SendRejected, SendUnknown
+from ..i18n import tr
 from . import Provider
 
 TAG = "http://schemas.microsoft.com/mapi/proptag/"
@@ -42,7 +43,7 @@ def com(fn):
             try:
                 return fn(self, *a, **k)
             except pywintypes.com_error as e:
-                raise Offline(f"{self.alias}：经典版 Outlook 没有完成操作（{e.hresult & 0xFFFFFFFF:08X}）。请确认它能正常打开。") from None
+                raise Offline(tr("{0}：经典版 Outlook 没有完成操作（{1:08X}）。请确认它能正常打开。", self.alias, e.hresult & 0xFFFFFFFF)) from None
             finally:
                 self.app = self.ns = self.acc = self.box = None
         job = _THREAD.submit(work)
@@ -50,8 +51,8 @@ def com(fn):
             return job.result(LIMIT)
         except TimeoutError:
             if job.cancel() or fn.__name__ != "send":
-                raise Offline(f"{self.alias}：经典版 Outlook 没有响应。请到电脑上看它是否弹出了窗口。") from None
-            raise SendUnknown("经典版 Outlook 没有响应，不能确定是否已发出") from None
+                raise Offline(tr("{0}：经典版 Outlook 没有响应。请到电脑上看它是否弹出了窗口。", self.alias)) from None
+            raise SendUnknown(tr("经典版 Outlook 没有响应，不能确定是否已发出")) from None
     return run
 
 
@@ -88,7 +89,7 @@ class OutlookApp(Provider):
             if (a.SmtpAddress or "").casefold() == self.account["address"].casefold():
                 self.acc, self.box = a, a.DeliveryStore
                 return
-        raise AuthNeeded(f"经典版 Outlook 里没有登录 {self.alias} 的邮箱。请用户打开 Outlook (classic) 添加账号。")
+        raise AuthNeeded(tr("经典版 Outlook 里没有登录 {0} 的邮箱。请用户打开 Outlook (classic) 添加账号。", self.alias))
 
     def _folder(self, name):
         if name in ("inbox", "sent"):
@@ -97,7 +98,7 @@ class OutlookApp(Provider):
         for part in name.split("/"):
             f = next((x for x in f.Folders if x.Name.casefold() == part.casefold()), None)
             if f is None:
-                raise MailHubError(f"{self.alias}：没有文件夹 {name}。请用 list_mail_folders 查看。")
+                raise MailHubError(tr("{0}：没有文件夹 {1}。请用 list_mail_folders 查看。", self.alias, name))
         return f
 
     def _walk(self, folder, path=""):
@@ -117,7 +118,7 @@ class OutlookApp(Provider):
     def _need(self, rid):
         m = self._item(rid)
         if m is None or m.Class != MAIL:
-            raise MailHubError("邮件已移动或删除。请重新搜索。")
+            raise MailHubError(tr("邮件已移动或删除。请重新搜索。"))
         return m
 
     @staticmethod
@@ -265,7 +266,7 @@ class OutlookApp(Provider):
         elif action == "archive":
             target = next((f for f in self.box.GetRootFolder().Folders if f.Name in ARCHIVE), None)
             if target is None:
-                raise MailHubError(f"{self.alias}：找不到存档文件夹。")
+                raise MailHubError(tr("{0}：找不到存档文件夹。", self.alias))
         for m in [self._need(i) for i in ids]:
             if target is not None:
                 m.Move(target)
@@ -314,7 +315,7 @@ class OutlookApp(Provider):
                 r.Type = kind
         if m.Recipients.Count and not m.Recipients.ResolveAll():
             m.Close(1)
-            raise MailHubError(f"{self.alias}：Outlook 无法识别收件人地址。")
+            raise MailHubError(tr("{0}：Outlook 无法识别收件人地址。", self.alias))
         m.Subject = str(d["Subject"] or "")
         rich = d.get_body(("html",))
         if rich:
@@ -336,9 +337,9 @@ class OutlookApp(Provider):
         want = {k: sorted(a.addr_spec.casefold() for a in (d[h].addresses if d[h] else ())) for h, k in (("To", 1), ("Cc", 2), ("Bcc", 3))}
         got = {k: sorted(mime.bare(x).casefold() for x in v) for k, v in self._people(m).items()}
         if want != got or m.Attachments.Count != len(payload["attachments"]):
-            why = "收件人" if want != got else "附件"
+            why = tr("收件人") if want != got else tr("附件")
             m.Delete()
-            raise MailHubError(f"{self.alias}：Outlook 保存的草稿{why}与预览不一致，已取消保存。")
+            raise MailHubError(tr("{0}：Outlook 保存的草稿{1}与预览不一致，已取消保存。", self.alias, why))
         old = self._own(old_id)
         if old is not None:
             old.Delete()  # goes to Deleted Items
@@ -372,12 +373,12 @@ class OutlookApp(Provider):
         self._open()
         m = self._own(remote_id)
         if m is None:
-            raise SendRejected("Outlook 草稿箱里找不到这封草稿，没有发出。")
+            raise SendRejected(tr("Outlook 草稿箱里找不到这封草稿，没有发出。"))
         got = sorted(mime.bare(x).casefold() for v in self._people(m).values() for x in v)
         self._use_account(m)  # a stored draft forgets it
         acc = m.SendUsingAccount
         if got != sorted(r.casefold() for r in recipients) or acc is None or acc.SmtpAddress.casefold() != self.account["address"].casefold():
-            raise SendRejected("Outlook 草稿的发件人或收件人与预览不一致，没有发出。")
+            raise SendRejected(tr("Outlook 草稿的发件人或收件人与预览不一致，没有发出。"))
         try:
             m.Send()
             self.ns.SendAndReceive(False)
@@ -388,8 +389,8 @@ class OutlookApp(Provider):
                 if hit:
                     return {"provider_id": hit, "sent_copy": True}
         except Exception as e:
-            raise SendUnknown(f"交给 Outlook 后没有得到确认（{type(e).__name__}）") from None
-        raise SendUnknown("邮件已交给 Outlook，但还没有出现在已发送邮件中，可能仍在发件箱排队")
+            raise SendUnknown(tr("交给 Outlook 后没有得到确认（{0}）", type(e).__name__)) from None
+        raise SendUnknown(tr("邮件已交给 Outlook，但还没有出现在已发送邮件中，可能仍在发件箱排队"))
 
     @com
     def find_sent(self, message_id, remote_id):

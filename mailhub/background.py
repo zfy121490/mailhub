@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from .errors import MailHubError
+from .i18n import tr
 
 TASK = "MailHub"
 
@@ -23,7 +24,7 @@ $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBat
 Register-ScheduledTask -TaskName $env:MH_TASK -Action $a -Trigger $t -Settings $s -Description 'MailHub scheduled sends and daily digest' -Force | Out-Null""",
             MH_EXE=str(exe), MH_TASK=TASK)
     if r.returncode:
-        raise MailHubError("无法创建 Windows 计划任务。")
+        raise MailHubError(tr("无法创建 Windows 计划任务。"))
 
 
 def remove():
@@ -46,6 +47,6 @@ $id='{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell
 
 def open_login_window(alias):
     if os.name != "nt":
-        raise MailHubError("只能在 Windows 上打开登录窗口。")
+        raise MailHubError(tr("只能在 Windows 上打开登录窗口。"))
     cmd = Path(__file__).resolve().parent.parent / "login.cmd"
     subprocess.Popen(["cmd.exe", "/c", str(cmd), alias], creationflags=subprocess.CREATE_NEW_CONSOLE, close_fds=True)

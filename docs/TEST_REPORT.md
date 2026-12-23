@@ -2,7 +2,7 @@
 
 | 范围 | 环境 | 结果 |
 |---|---|---|
-| 核心、双进程、客户端配置、Outlook/Gmail 模拟 HTTP | Windows，Python 3.13 | 48 通过 |
+| 核心、双进程、客户端配置、Outlook/Gmail 模拟 HTTP | Windows，Python 3.13 | 57 通过 |
 | IMAP/SMTP 适配器，对本机真实协议服务器（pymap、aiosmtpd） | WSL，Python 3.14 | 8 通过 |
 | 按已安装的客户端配置启动两个服务，跑完整场景（模拟账号） | Windows | 通过 |
 | Windows 计划任务到点发出定时邮件（模拟账号）；登录窗口能弹出 | Windows | 通过 |

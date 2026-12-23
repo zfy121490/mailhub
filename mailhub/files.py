@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import extract
 from .errors import MailHubError
+from .i18n import tr
 from .store import iso
 
 SKIP_DIRS = {".git", ".venv", "node_modules", "__pycache__", "$recycle.bin", ".ssh", ".mailhub", ".codex", ".claude", ".aws", ".gnupg"}
@@ -33,13 +34,13 @@ def check(store, path) -> Path:
     p = real(os.path.expandvars(os.path.expanduser(str(path))))
     allowed = roots(store)
     if not allowed:
-        raise MailHubError("还没有开放任何本地目录。请用户在本机运行：mailhub roots add <目录>")
+        raise MailHubError(tr("还没有开放任何本地目录。请用户在本机运行：mailhub roots add <目录>"))
     if not any(p.is_relative_to(real(r)) for r in allowed):
-        raise MailHubError(f"{path} 的实际位置不在已开放目录内，已拒绝。")
+        raise MailHubError(tr("{0} 的实际位置不在已开放目录内，已拒绝。", path))
     if SECRET.search(p.name) or any(x.casefold() in SKIP_DIRS for x in p.parts):
-        raise MailHubError(f"{p.name} 看起来是密钥或配置文件，已拒绝。")
+        raise MailHubError(tr("{0} 看起来是密钥或配置文件，已拒绝。", p.name))
     if not p.is_file():
-        raise MailHubError(f"文件不存在：{path}")
+        raise MailHubError(tr("文件不存在：{0}", path))
     return p
 
 
@@ -55,7 +56,7 @@ def extract_text(p: Path, limit: int = 3000, use_ocr=True, language="auto", page
     if p.suffix.lower() not in extract.IMAGES | extract.TEXTS | extract.OFFICE | {".pdf"}:
         return "", False
     if p.stat().st_size > 60_000_000:
-        raise MailHubError(f"{p.name} 太大，无法读取文字。")
+        raise MailHubError(tr("{0} 太大，无法读取文字。", p.name))
     return extract.extract(p.name, p.read_bytes(), limit, use_ocr, language, pages)
 
 
@@ -85,7 +86,7 @@ def find(store, query="", extensions=None, modified_after=None, modified_before=
     hi = datetime.fromisoformat(modified_before).timestamp() + 86400 if modified_before else None
     allowed = roots(store)
     if not allowed:
-        raise MailHubError("还没有开放任何本地目录。请用户在本机运行：mailhub roots add <目录>")
+        raise MailHubError(tr("还没有开放任何本地目录。请用户在本机运行：mailhub roots add <目录>"))
     hits, seen, scanned, deadline, partial = [], set(), 0, time.monotonic() + (90 if ocr else 25), False
     for root in allowed:
         for d, subs, names in os.walk(root):  # does not follow links or junctions
@@ -128,9 +129,9 @@ def find(store, query="", extensions=None, modified_after=None, modified_before=
     res = {"files": [h[2] for h in best[:limit]], "total_matches": len(best), "files_scanned": scanned,
            "all_terms_matched": bool(full) or not terms}
     if partial:
-        res["note"] = "搜索超时，结果不完整。请缩小关键词或日期范围。"
+        res["note"] = tr("搜索超时，结果不完整。请缩小关键词或日期范围。")
     if len(best) > 1:
-        res["choose"] = "命中多个文件。请核对内容或让用户选择，不要只凭修改时间判断。"
+        res["choose"] = tr("命中多个文件。请核对内容或让用户选择，不要只凭修改时间判断。")
     return res
 
 
@@ -151,7 +152,7 @@ def stage(store, path) -> dict:
     before = digest(p)
     shutil.copyfile(p, dst / "data")
     if digest(dst / "data") != before:
-        raise MailHubError("复制期间文件发生变化，请重试。")
+        raise MailHubError(tr("复制期间文件发生变化，请重试。"))
     return _record(store, sid, p.name, dst / "data", str(p))
 
 
@@ -166,7 +167,7 @@ def _record(store, sid, name, stored, source):
 def staged(store, sid) -> dict:
     r = store.one("SELECT * FROM staged WHERE id=?", sid)
     if not r:
-        raise MailHubError(f"没有附件 {sid}")
+        raise MailHubError(tr("没有附件 {0}", sid))
     return r
 
 
@@ -175,9 +176,9 @@ def load_staged(r) -> bytes:
     try:
         data = Path(r["stored"]).read_bytes()
     except OSError:
-        raise MailHubError(f"附件副本缺失：{r['name']}。请重新选择文件。") from None
+        raise MailHubError(tr("附件副本缺失：{0}。请重新选择文件。", r['name'])) from None
     if hashlib.sha256(data).hexdigest() != r["sha256"]:
-        raise MailHubError(f"附件副本已被改动：{r['name']}。请重新选择文件。")
+        raise MailHubError(tr("附件副本已被改动：{0}。请重新选择文件。", r['name']))
     return data
 
 
@@ -186,7 +187,7 @@ def source_note(r) -> str | None:
         return None
     p = Path(r["source"])
     if not p.is_file():
-        return "原文件已移动或删除；将发送先前核对的副本。"
+        return tr("原文件已移动或删除；将发送先前核对的副本。")
     if p.stat().st_size != r["size"] or digest(p) != r["sha256"]:
-        return "原文件在选择后有改动；将发送先前核对的旧副本。要用新内容请重新选择。"
+        return tr("原文件在选择后有改动；将发送先前核对的旧副本。要用新内容请重新选择。")
     return None

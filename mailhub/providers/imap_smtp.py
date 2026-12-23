@@ -12,6 +12,7 @@ from email import policy
 
 from .. import mime, secrets
 from ..errors import AuthNeeded, MailHubError, Offline, SendRejected, SendUnknown
+from ..i18n import tr
 from . import Provider
 
 MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
@@ -52,14 +53,14 @@ def unpack(rid):
         v, uid, folder = base64.urlsafe_b64decode(rid + "=" * (-len(rid) % 4)).decode().split("|", 2)
         return folder, v, str(int(uid))
     except ValueError:
-        raise MailHubError("邮件编号无效。请重新搜索。") from None
+        raise MailHubError(tr("邮件编号无效。请重新搜索。")) from None
 
 
 class ImapSmtp(Provider):
     def _password(self):
         p = secrets.get(f"{self.alias}/password")
         if not p:
-            raise AuthNeeded(f"{self.alias} 尚未登录。请用户在本机运行：mailhub login {self.alias}")
+            raise AuthNeeded(tr("{0} 尚未登录。请用户在本机运行：mailhub login {1}", self.alias, self.alias))
         return p
 
     def _ctx(self):
@@ -73,19 +74,19 @@ class ImapSmtp(Provider):
         try:
             m = imaplib.IMAP4_SSL(s["imap_host"], s.get("imap_port", 993), ssl_context=self._ctx(), timeout=25)
         except NET as e:
-            raise Offline(f"{self.alias}：无法连接 {s['imap_host']}（{type(e).__name__}）。{s.get('offline_hint', '')}") from None
+            raise Offline(tr("{0}：无法连接 {1}（{2}）。{3}", self.alias, s['imap_host'], type(e).__name__, tr(s.get('offline_hint', '')))) from None
         try:
             try:
                 m.login(s["username"], pw)
             except imaplib.IMAP4.error as e:
                 if isinstance(e, imaplib.IMAP4.abort):
                     raise
-                raise AuthNeeded(f"{self.alias} 登录被拒绝。{s.get('auth_hint', '')}请运行：mailhub login {self.alias}") from None
+                raise AuthNeeded(tr("{0} 登录被拒绝。{1}请运行：mailhub login {2}", self.alias, tr(s.get('auth_hint', '')), self.alias)) from None
             yield m
         except NET as e:
-            raise Offline(f"{self.alias}：连接中断（{type(e).__name__}）") from None
+            raise Offline(tr("{0}：连接中断（{1}）", self.alias, type(e).__name__)) from None
         except imaplib.IMAP4.error:
-            raise MailHubError(f"{self.alias}：邮件服务器拒绝了这次操作。") from None
+            raise MailHubError(tr("{0}：邮件服务器拒绝了这次操作。", self.alias)) from None
         finally:
             try:
                 m.logout()
@@ -115,13 +116,13 @@ class ImapSmtp(Provider):
         for n in NAMES[kind]:
             if n.casefold() in by:
                 return by[n.casefold()]
-        raise MailHubError(f"{self.alias}：找不到{dict(sent='已发送', drafts='草稿', archive='归档', trash='垃圾箱')[kind]}文件夹。")
+        raise MailHubError(tr("{0}：找不到{1}文件夹。", self.alias, dict(sent=tr("已发送"), drafts=tr("草稿"), archive=tr("归档"), trash=tr("垃圾箱"))[kind]))
 
     def _named(self, m, name):
         for flags, raw in self._folders(m):
             if utf7_decode(raw).casefold() == name.casefold() and "\\noselect" not in flags:
                 return raw
-        raise MailHubError(f"{self.alias}：没有文件夹 {name}。请用 list_mail_folders 查看。")
+        raise MailHubError(tr("{0}：没有文件夹 {1}。请用 list_mail_folders 查看。", self.alias, name))
 
     def folders(self):
         with self._imap() as m:
@@ -153,7 +154,7 @@ class ImapSmtp(Provider):
                 if f == target:
                     continue
                 if self._select(m, f, readonly=False) != v:
-                    raise MailHubError("该文件夹已被服务器重建，邮件编号失效。请重新搜索。")
+                    raise MailHubError(tr("该文件夹已被服务器重建，邮件编号失效。请重新搜索。"))
                 s = ",".join(uids)
                 if target is None:
                     sign, flag = {"read": ("+", r"\Seen"), "unread": ("-", r"\Seen"), "star": ("+", r"\Flagged"), "unstar": ("-", r"\Flagged")}[action]
@@ -167,12 +168,12 @@ class ImapSmtp(Provider):
                         if b"UIDPLUS" in caps:
                             m.uid("EXPUNGE", s)
                 if ok != "OK":
-                    raise MailHubError(f"{self.alias}：服务器拒绝了这次整理操作。")
+                    raise MailHubError(tr("{0}：服务器拒绝了这次整理操作。", self.alias))
 
     def _select(self, m, folder, readonly=True):
         ok, _ = m.select(quote(folder), readonly=readonly)
         if ok != "OK":
-            raise MailHubError(f"{self.alias}：无法打开文件夹 {utf7_decode(folder)}")
+            raise MailHubError(tr("{0}：无法打开文件夹 {1}", self.alias, utf7_decode(folder)))
         v = m.response("UIDVALIDITY")[1]
         return v[0].decode() if v and v[0] else "0"
 
@@ -241,7 +242,7 @@ class ImapSmtp(Provider):
                 if local:
                     if not sets:
                         sets.append(self._uids(m, args or ["ALL"])[-300:])
-                    notes.append(f"{self.alias}：服务器不支持非英文搜索，只在最近 300 封的发件人和主题中匹配。")
+                    notes.append(tr("{0}：服务器不支持非英文搜索，只在最近 300 封的发件人和主题中匹配。", self.alias))
                 uids = set(sets[0]).intersection(*sets[1:])
                 uids = sorted(uids, key=int, reverse=True)[:300 if (local or q["has_attachment"]) else q["limit"]]
                 for it in self._summaries(m, folder, v, uids):
@@ -279,12 +280,12 @@ class ImapSmtp(Provider):
         folder, v, uid = unpack(rid)
         with self._imap() as m:
             if self._select(m, folder) != v:
-                raise MailHubError("该文件夹已被服务器重建，邮件编号失效。请重新搜索。")
+                raise MailHubError(tr("该文件夹已被服务器重建，邮件编号失效。请重新搜索。"))
             ok, d = m.uid("FETCH", uid, "(BODY.PEEK[])")
             for r in d or []:
                 if isinstance(r, tuple):
                     return r[1]
-        raise MailHubError("邮件已移动或删除。请重新搜索。")
+        raise MailHubError(tr("邮件已移动或删除。请重新搜索。"))
 
     def thread(self, rid):
         me = mime.parse(self.get(rid))
@@ -335,7 +336,7 @@ class ImapSmtp(Provider):
     def _append(self, m, folder, raw, flag, mid):
         ok, d = m.append(quote(folder), flag, None, raw)
         if ok != "OK":
-            raise MailHubError(f"{self.alias}：服务器拒绝保存到 {utf7_decode(folder)}")
+            raise MailHubError(tr("{0}：服务器拒绝保存到 {1}", self.alias, utf7_decode(folder)))
         x = re.search(rb"APPENDUID (\d+) (\d+)", (d or [b""])[0] or b"")
         if x:
             return pack(folder, x[1].decode(), x[2].decode())
@@ -358,7 +359,7 @@ class ImapSmtp(Provider):
         with self._imap() as m:
             new = self._append(m, self._special(m, "drafts"), payload["mime"], r"(\Draft \Seen)", payload["message_id"])
             if new is None:
-                raise MailHubError(f"{self.alias}：草稿已提交，但在草稿箱中找不到它。")
+                raise MailHubError(tr("{0}：草稿已提交，但在草稿箱中找不到它。", self.alias))
             if old_id:
                 self._remove_own(m, old_id)
         return new, new
@@ -384,15 +385,15 @@ class ImapSmtp(Provider):
                 if s["smtp_security"] == "starttls":
                     c.starttls(context=self._ctx())
                 elif s["smtp_host"] != "127.0.0.1":
-                    raise MailHubError("拒绝使用未加密的 SMTP 连接。")
+                    raise MailHubError(tr("拒绝使用未加密的 SMTP 连接。"))
             c.ehlo_or_helo_if_needed()
             if s.get("smtp_security") != "none-local-test":
                 c.login(s["username"], pw)
             return c
         except smtplib.SMTPAuthenticationError:
-            raise AuthNeeded(f"{self.alias} 的 SMTP 登录被拒绝。{s.get('auth_hint', '')}") from None
+            raise AuthNeeded(tr("{0} 的 SMTP 登录被拒绝。{1}", self.alias, tr(s.get('auth_hint', '')))) from None
         except (OSError, smtplib.SMTPException) as e:
-            raise Offline(f"{self.alias}：无法连接 {s['smtp_host']}（{type(e).__name__}）。{s.get('offline_hint', '')}") from None
+            raise Offline(tr("{0}：无法连接 {1}（{2}）。{3}", self.alias, s['smtp_host'], type(e).__name__, tr(s.get('offline_hint', '')))) from None
 
     def send(self, payload, recipients, remote_id):
         c = self._smtp()  # Offline and AuthNeeded here mean that nothing was submitted
@@ -402,22 +403,22 @@ class ImapSmtp(Provider):
                 raw = payload["mime"]
                 code, msg = c.mail(self.account["address"], [f"size={len(raw)}"] if c.has_extn("size") else [])
                 if code != 250:
-                    raise SendRejected(f"服务器拒绝发件人（{code}）")
+                    raise SendRejected(tr("服务器拒绝发件人（{0}）", code))
                 for r in recipients:
                     code, msg = c.rcpt(r)
                     if code not in (250, 251):
                         c.rset()
-                        raise SendRejected(f"服务器拒绝收件人 {r}（{code}）。没有向任何人发送。")
+                        raise SendRejected(tr("服务器拒绝收件人 {0}（{1}）。没有向任何人发送。", r, code))
             except (smtplib.SMTPException, OSError) as e:
-                raise SendRejected(f"提交正文前连接中断（{type(e).__name__}），邮件未发出。") from None
+                raise SendRejected(tr("提交正文前连接中断（{0}），邮件未发出。", type(e).__name__)) from None
             try:
                 code, msg = c.data(raw)
             except smtplib.SMTPDataError as e:
-                raise SendRejected(f"服务器拒绝邮件正文（{e.smtp_code}）") from None
+                raise SendRejected(tr("服务器拒绝邮件正文（{0}）", e.smtp_code)) from None
             except (smtplib.SMTPException, OSError) as e:
-                raise SendUnknown(f"提交正文后没有收到确认（{type(e).__name__}）") from None
+                raise SendUnknown(tr("提交正文后没有收到确认（{0}）", type(e).__name__)) from None
             if code != 250:
-                raise SendRejected(f"服务器拒绝邮件（{code}）")
+                raise SendRejected(tr("服务器拒绝邮件（{0}）", code))
         finally:
             c.close()
         res = {"provider_id": None, "sent_copy": None}
@@ -434,7 +435,7 @@ class ImapSmtp(Provider):
                 if remote_id:
                     self._remove_own(m, remote_id)
         except Exception as e:
-            res["note"] = f"邮件已被服务器接收，但整理已发送/草稿文件夹时出错（{type(e).__name__}）。"
+            res["note"] = tr("邮件已被服务器接收，但整理已发送/草稿文件夹时出错（{0}）。", type(e).__name__)
         return res
 
     def find_sent(self, message_id, remote_id):

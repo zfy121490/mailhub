@@ -251,7 +251,7 @@ def test_every_tool_can_be_called_by_the_ai(env, monkeypatch):
         ("open_login_window", {"account": "z"}), ("remove_account", {"account": "z", **u}),
         ("set_permission", {"account": "qq", "permission": "send", "enabled": False, **u}),
         ("suggest_file_folders", {"query": "MailHub"}), ("manage_file_folders", {"action": "remove", "path": str(env.docs), **u}),
-        ("check_account", {"account": "jaist"}), ("get_activity", {}), ("clean_up", {}),
+        ("set_language", {"language": "zh", **u}), ("check_account", {"account": "jaist"}), ("get_activity", {}), ("clean_up", {}),
     ]
     monkeypatch.setattr("mailhub.cli.secrets.delete", lambda n: False)
 

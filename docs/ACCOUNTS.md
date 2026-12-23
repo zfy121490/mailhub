@@ -1,14 +1,20 @@
 # 各邮箱的准备工作
 
+中文 | [English](ACCOUNTS.en.md) | [日本語](ACCOUNTS.ja.md)
+
 可以让 AI 添加账号并打开登录窗口，也可以自己在 `setup.cmd` 中选“1 添加账号”。密码、授权码只输入到这些窗口。Outlook 和 Gmail（OAuth）需要应用编号或文件，请用 `setup.cmd` 添加。
 
-## JAIST（建议最先接入）
+## JAIST
+
+**最简单**：选“学校邮箱，仅校内或 SSL-VPN”，直接用学校密码。校外是否需要 SSL-VPN 取决于网络。
+
+**连不上时**改用 Mail-Direct-Access（Mail-DA）：
 
 1. 登录学校的 Mail-Direct-Access（Mail-DA），把 Service Status 设为 Enable。校外访问该页面需要 VPN 或一次性密码。
 2. 复制页面上的 Password Prefix（形如 `XXXX-XXXX-XXXX-XXXX:`，包括末尾冒号）。
 3. 在向导中选“学校邮箱，校外也能用”，用户名填学校用户 ID，密码填“Password Prefix 紧接学校密码”。
 
-Mail-DA 连续 30 天没有访问会自动停用，重新 Enable 即可。如果只在校内或 SSL-VPN 下使用，选“仅校内或 SSL-VPN”，直接用学校密码。Webmail 中若关闭过 IMAP，要先打开。
+Mail-DA 连续 30 天没有访问会自动停用，重新 Enable 即可。Webmail 中若关闭过 IMAP，要先打开。
 
 设置依据：<https://www.jaist.ac.jp/iscenter/mail/info/>（2026-12-23 该页在维护，参照的是存档版本）。
 

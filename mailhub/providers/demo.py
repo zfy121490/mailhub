@@ -5,6 +5,7 @@ from contextlib import closing
 
 from .. import mime
 from ..errors import MailHubError, Offline, SendRejected, SendUnknown
+from ..i18n import tr
 from . import Provider
 
 
@@ -23,7 +24,7 @@ class Demo(Provider):
 
     def _net(self):
         if self._fault() == "offline":
-            raise Offline(f"{self.alias}：模拟断网")
+            raise Offline(tr("{0}：模拟断网", self.alias))
 
     def add(self, folder, raw):
         with closing(self._db()) as c:
@@ -80,7 +81,7 @@ class Demo(Provider):
     def organize(self, ids, action, folder):
         self._net()
         if action == "move" and folder not in {f["id"] for f in self.folders()}:
-            raise MailHubError(f"{self.alias}：没有文件夹 {folder}")
+            raise MailHubError(tr("{0}：没有文件夹 {1}", self.alias, folder))
         col, val = {"read": ("unread", 0), "unread": ("unread", 1), "archive": ("folder", "archive"), "trash": ("folder", "trash"),
                     "move": ("folder", folder)}.get(action, (None, None))
         if col is None:
@@ -108,15 +109,15 @@ class Demo(Provider):
         self._net()
         fault = self._fault()
         if fault == "reject":
-            raise SendRejected("模拟：收件人被服务器拒绝")
+            raise SendRejected(tr("模拟：收件人被服务器拒绝"))
         with closing(self._db()) as c:
             c.execute("INSERT INTO calls VALUES(?,?,?)", (self.alias, payload["message_id"], time.time()))
         time.sleep(float(self.settings.get("send_delay", 0)))
         if fault == "timeout_lost":
-            raise SendUnknown("模拟：等待服务器确认时超时")
+            raise SendUnknown(tr("模拟：等待服务器确认时超时"))
         i = self.add("sent", payload["mime"])
         if fault == "timeout_accepted":
-            raise SendUnknown("模拟：等待服务器确认时超时")
+            raise SendUnknown(tr("模拟：等待服务器确认时超时"))
         if remote_id:
             self.delete_draft(remote_id)
         return {"provider_id": i, "sent_copy": True}

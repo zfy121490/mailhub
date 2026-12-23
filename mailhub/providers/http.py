@@ -3,6 +3,7 @@ import httpx
 from filelock import FileLock
 
 from ..errors import AuthNeeded, MailHubError, Offline, SendRejected, SendUnknown
+from ..i18n import tr
 from . import Provider
 
 
@@ -27,17 +28,17 @@ class HttpProvider(Provider):
             with httpx.Client(timeout=httpx.Timeout(60, connect=15), transport=self.transport) as c:
                 r = c.request(method, full, headers=headers, **kw)
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as e:
-            raise Offline(f"{self.alias}：无法连接服务器（{type(e).__name__}）") from None
+            raise Offline(tr("{0}：无法连接服务器（{1}）", self.alias, type(e).__name__)) from None
         except httpx.HTTPError as e:
             if sending:
-                raise SendUnknown(f"提交后没有收到确认（{type(e).__name__}）") from None
-            raise Offline(f"{self.alias}：连接中断（{type(e).__name__}）") from None
+                raise SendUnknown(tr("提交后没有收到确认（{0}）", type(e).__name__)) from None
+            raise Offline(tr("{0}：连接中断（{1}）", self.alias, type(e).__name__)) from None
         if r.status_code < 400:
             return r
         if r.status_code == 404 and missing_ok:
             return None
         if r.status_code == 401:
-            raise AuthNeeded(f"{self.alias} 的授权已失效。请用户在本机运行：mailhub login {self.alias}")
+            raise AuthNeeded(tr("{0} 的授权已失效。请用户在本机运行：mailhub login {1}", self.alias, self.alias))
         try:
             err = r.json()["error"]
             reason = str(err.get("code") or err.get("status")) if isinstance(err, dict) else str(err)
@@ -45,11 +46,11 @@ class HttpProvider(Provider):
             reason = ""
         if sending:
             if r.status_code >= 500:
-                raise SendUnknown(f"服务器返回 {r.status_code}，不能确定是否已发出")
-            raise SendRejected(f"服务器拒绝发送（{r.status_code} {reason}）")
+                raise SendUnknown(tr("服务器返回 {0}，不能确定是否已发出", r.status_code))
+            raise SendRejected(tr("服务器拒绝发送（{0} {1}）", r.status_code, reason))
         if r.status_code >= 500 or r.status_code == 429:
-            raise Offline(f"{self.alias}：服务器暂时不可用（{r.status_code}）")
-        raise MailHubError(f"{self.alias}：请求失败（{r.status_code} {reason}）")
+            raise Offline(tr("{0}：服务器暂时不可用（{1}）", self.alias, r.status_code))
+        raise MailHubError(tr("{0}：请求失败（{1} {2}）", self.alias, r.status_code, reason))
 
     def extra_headers(self):
         return {}

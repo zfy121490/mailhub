@@ -5,6 +5,7 @@ from urllib.parse import quote
 
 from .. import mime, secrets
 from ..errors import AuthNeeded
+from ..i18n import tr
 from .http import HttpProvider
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.modify"]  # read, draft, send, label, trash; no permanent deletion
@@ -25,16 +26,16 @@ class Gmail(HttpProvider):
         from google.oauth2.credentials import Credentials
         raw = secrets.get(f"{self.alias}/google")
         if not raw:
-            raise AuthNeeded(f"{self.alias} 尚未登录。请用户在本机运行：mailhub login {self.alias}")
+            raise AuthNeeded(tr("{0} 尚未登录。请用户在本机运行：mailhub login {1}", self.alias, self.alias))
         c = Credentials.from_authorized_user_info(json.loads(raw), SCOPES)
         if not c.valid:
             try:
                 c.refresh(Request())
             except TransportError:
                 from ..errors import Offline
-                raise Offline(f"{self.alias}：无法连接 Google") from None
+                raise Offline(tr("{0}：无法连接 Google", self.alias)) from None
             except RefreshError:
-                raise AuthNeeded(f"{self.alias} 的 Google 授权已过期。请用户在本机运行：mailhub login {self.alias}") from None
+                raise AuthNeeded(tr("{0} 的 Google 授权已过期。请用户在本机运行：mailhub login {1}", self.alias, self.alias)) from None
             secrets.put(f"{self.alias}/google", c.to_json())
         return c.token
 

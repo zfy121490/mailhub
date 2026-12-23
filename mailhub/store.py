@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .errors import MailHubError
+from .i18n import tr
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS accounts(
@@ -123,8 +124,8 @@ class Store:
         a = self.one("SELECT * FROM accounts WHERE alias=?", alias)
         if not a:
             names = ", ".join(x["alias"] for x in self.all("SELECT alias FROM accounts ORDER BY alias")) or "(none)"
-            raise MailHubError(f"没有名为 {alias!r} 的账号。已配置：{names}")
+            raise MailHubError(tr("没有名为 {0!r} 的账号。已配置：{1}", alias, names))
         if permission and not a[f"can_{permission}"]:
-            word = {"read": "读取", "draft": "存草稿", "send": "发送", "organize": "整理"}[permission]
-            raise MailHubError(f"账号 {alias} 未开放{word}权限。请用户在本机运行：mailhub allow {alias} {permission} on")
+            word = {"read": tr("读取"), "draft": tr("存草稿"), "send": tr("发送"), "organize": tr("整理")}[permission]
+            raise MailHubError(tr("账号 {0} 未开放{1}权限。请用户在本机运行：mailhub allow {2} {3} on", alias, word, alias, permission))
         return a
