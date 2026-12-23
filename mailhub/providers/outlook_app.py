@@ -291,6 +291,9 @@ class OutlookApp(Provider):
             return None
         return m if m.Parent.EntryID == self.box.GetDefaultFolder(DRAFTS).EntryID else None
 
+    def _use_account(self, m):
+        m._oleobj_.Invoke(*(64209, 0, 8, 0, self.acc._oleobj_))  # SendUsingAccount is set by reference
+
     @com
     def save_draft(self, payload, old_id, thread):
         self._open()
@@ -301,7 +304,7 @@ class OutlookApp(Provider):
             m.Recipients.Remove(1)
         while m.Attachments.Count:  # Reply copies the pictures of the original
             m.Attachments.Remove(1)
-        m._oleobj_.Invoke(*(64209, 0, 8, 0, self.acc._oleobj_))  # SendUsingAccount is set by reference
+        self._use_account(m)
         for h, kind in (("To", 1), ("Cc", 2), ("Bcc", 3)):
             for a in d[h].addresses if d[h] else ():
                 r = m.Recipients.Add(full(a.display_name, a.addr_spec))
@@ -371,7 +374,9 @@ class OutlookApp(Provider):
         if m is None:
             raise SendRejected("Outlook 草稿箱里找不到这封草稿，没有发出。")
         got = sorted(mime.bare(x).casefold() for v in self._people(m).values() for x in v)
-        if got != sorted(r.casefold() for r in recipients) or m.SendUsingAccount.SmtpAddress.casefold() != self.account["address"].casefold():
+        self._use_account(m)  # a stored draft forgets it
+        acc = m.SendUsingAccount
+        if got != sorted(r.casefold() for r in recipients) or acc is None or acc.SmtpAddress.casefold() != self.account["address"].casefold():
             raise SendRejected("Outlook 草稿的发件人或收件人与预览不一致，没有发出。")
         try:
             m.Send()

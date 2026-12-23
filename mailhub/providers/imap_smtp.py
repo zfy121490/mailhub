@@ -189,6 +189,10 @@ class ImapSmtp(Provider):
     def _by_message_id(self, m, mid):
         return self._uids(m, ["HEADER", "Message-ID", quote(mid)])
 
+    def _own_copy(self, m, mid):
+        """Like _by_message_id, but also reads the newest headers: QQ does not find messages it has just filed."""
+        return self._by_message_id(m, mid) or [u for u, h in self._headers(m, self._uids(m, ["ALL"])[-50:]) if h["message_id"] == mid]
+
     def check(self):
         with self._imap() as m:
             info = {k: utf7_decode(self._special(m, k)) for k in ("drafts", "sent")}
@@ -336,7 +340,7 @@ class ImapSmtp(Provider):
         if x:
             return pack(folder, x[1].decode(), x[2].decode())
         v = self._select(m, folder)
-        uids = self._by_message_id(m, mid)
+        uids = self._own_copy(m, mid)
         return pack(folder, v, uids[-1]) if uids else None
 
     def _remove_own(self, m, rid):
@@ -421,11 +425,11 @@ class ImapSmtp(Provider):
             with self._imap() as m:
                 sent = self._special(m, "sent")
                 self._select(m, sent)
-                hit = self._by_message_id(m, payload["message_id"])
+                hit = self._own_copy(m, payload["message_id"])
                 if not hit and self.settings.get("append_sent"):
                     self._append(m, sent, payload["mime"], r"(\Seen)", payload["message_id"])
                     self._select(m, sent)
-                    hit = self._by_message_id(m, payload["message_id"])
+                    hit = self._own_copy(m, payload["message_id"])
                 res["sent_copy"] = bool(hit)
                 if remote_id:
                     self._remove_own(m, remote_id)
@@ -437,5 +441,5 @@ class ImapSmtp(Provider):
         with self._imap() as m:
             folder = self._special(m, "sent")
             v = self._select(m, folder)
-            hit = self._by_message_id(m, message_id)
+            hit = self._own_copy(m, message_id)
             return pack(folder, v, hit[-1]) if hit else None

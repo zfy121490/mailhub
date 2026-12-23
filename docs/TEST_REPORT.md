@@ -22,4 +22,4 @@
 
 ## 尚未验证
 
-真实账号的发送、回复、整理和已发送副本；Gmail 与 Outlook OAuth 的全部真实操作（JAIST、QQ、经典版 Outlook 的登录、搜索、读信、草稿已通过，见 PROGRESS.md）；Claude Desktop 与 Codex 应用内的实际调用；手机远程调用。
+真实回复他人邮件；QQ 与 JAIST 的整理操作；Gmail 与 Outlook OAuth 的全部真实操作（JAIST、QQ、经典版 Outlook 的登录、搜索、读信、草稿、带附件发送已通过，见 PROGRESS.md）；Claude Desktop 与 Codex 应用内的实际调用；手机远程调用。
